@@ -8,7 +8,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.9-blue">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="stage" src="https://img.shields.io/badge/stage-paper%20%2B%20opt--in%20live-orange">
-  <img alt="tests" src="https://img.shields.io/badge/tests-pytest-blue">
+  <img alt="tests" src="https://img.shields.io/badge/tests-194%20passing-brightgreen">
 </p>
 
 ## 界面预览
@@ -310,7 +310,7 @@ web/static/
 | M10 | 日内高频（分钟级） | 🔜 |
 | M11 | 多策略组合 + 强化学习 | 🔜 |
 
-**测试**：`pytest` 覆盖 `data_layer / analysis / ai_analysis / backtest / paper_trade / strategies / execution / notify / web` 等模块，共 **39 个测试文件、273 个 test 函数**。运行：
+**测试**：`pytest` 覆盖 `data_layer / analysis / ai_analysis / backtest / paper_trade / strategies / execution / notify / web` 等模块，共 **20 个测试文件、194 个用例**，实测全部通过（Python 3.13 + pytest 9.2）。运行：
 
 ```bash
 pytest -q

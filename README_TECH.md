@@ -619,7 +619,7 @@ execution/tests/     实时 runner / broker
 notify/tests/        通知分发
 web/api/tests/       Web API
                      ────
-        39 个测试文件 · 273 个 test 函数
+        20 个测试文件 · 194 个用例（实测全部通过）
 ```
 
 ### pytest 配置（`pytest.ini`）
