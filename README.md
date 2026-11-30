@@ -8,7 +8,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.9-blue">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="stage" src="https://img.shields.io/badge/stage-paper%20%2B%20opt--in%20live-orange">
-  <img alt="tests" src="https://img.shields.io/badge/tests-194%20passing-brightgreen">
+  <img alt="tests" src="https://img.shields.io/badge/tests-206%20passing-brightgreen">
 </p>
 
 ## 界面预览
@@ -29,6 +29,12 @@
 
 ![AI 研究员](docs/screenshots/04-ai-agent.jpg)
 
+**🧮 因子选股 · 全 A 横截面回测**（小市值 AI 因子，含本地数据同步状态、参数、净值 vs 中证500、调仓明细）
+
+![因子选股设置](docs/screenshots/06-cross-section-setup.jpg)
+
+![因子选股回测结果](docs/screenshots/07-cross-section-result.jpg)
+
 ---
 
 ## 项目概述
@@ -43,9 +49,10 @@
 6. **回测** — 历史数据验证策略，输出年化/夏普/最大回撤；任务化后台跑、可停止、有历史
 7. **实时引擎** — 每个账户一条独立后台线程，交易时段内按最新快照撮合，服务重启自动恢复；**可选**走 QMT 实盘
 8. **策略实验室** — 27 个技术指标条件构建器 + Python 代码编辑器 + **AI 自然语言生成策略**
-9. **AI 自主研究员** — 一句话交给 AI，它自己列策略/跑回测/换参数直到达成目标，全程可看 Markdown 复盘
-10. **推送** — 每天把结果推到飞书/钉钉/企微/邮件
-11. **浏览器面板** — FastAPI + 前端单页应用，长任务刷新页面不丢
+9. **因子选股（全 A 横截面）** — 移植聚宽社区「小市值 AI 因子选股」：17 个因子本地实现、财报按公告日对齐、周频调仓，可回测也可接实时引擎
+10. **AI 自主研究员** — 一句话交给 AI，它自己列策略/跑回测/换参数直到达成目标，全程可看 Markdown 复盘
+11. **推送** — 每天把结果推到飞书/钉钉/企微/邮件
+12. **浏览器面板** — FastAPI + 前端单页应用，长任务刷新页面不丢
 
 ---
 
@@ -80,6 +87,38 @@
 - 累计收益、年化收益、最大回撤、夏普比率、波动率
 - Markdown 报告 + CSV 数据 + PNG 净值曲线
 - **涨停日不允许买入、跌停日不允许卖出**，硬约束在引擎层，避免回测出现真实市场做不到的成交
+
+### 🧮 因子选股：小市值 AI 因子（全 A 横截面，移植自聚宽）
+
+把聚宽社区的 [小市值 AI 因子选股](https://www.joinquant.com/post/40407) 完整移植进来，不依赖聚宽平台：
+
+| 环节 | 实现 |
+|---|---|
+| 股票池 | 全 A（含已退市股，避免幸存者偏差），剔除上市不满 375 天、科创板/北交所、ST |
+| 打分 | 5 组线性因子模型（原版回归系数），每组取前 10% → EPS > 0 → 按流通市值排序 |
+| 过滤 | 停牌 / 开盘涨停 / 开盘跌停 / **动态价格笼子**（最小市值 500 只的价格分 10 档，取最稀疏的连续两档） |
+| 调仓 | 每周第一个交易日开盘；昨日涨停的持仓不卖、涨停打开再卖；**每年 4 月空仓** |
+| 成本 | 万三佣金（最低 5 元）+ 千一印花税，无滑点（与原版一致） |
+
+**17 个聚宽因子全部本地实现**（`strategies/factors.py`）：
+- 价量 7 个：`ARBR` `Price1Y` `VOL120` `DAVOL20` `TVSTD6` `sharpe_ratio_120` `price_no_fq`
+- 财报 10 个：`SGAI` `net_profit_to_total_operate_revenue_ttm` `retained_profit_per_share` `total_profit_to_cost_ratio` `inventory_turnover_rate` `debt_to_assets` `operating_cost_to_operating_revenue_ratio` `sales_growth` `cashflow_per_share_ttm` `non_operating_net_profit_ttm`
+
+**防未来函数**：财报只用 `公告日 ≤ T−1` 的那一版（等价聚宽 `avoid_future_data`）；价格用不复权价 + `close/preclose` 链式复权，不依赖未来的复权因子；选股只用 T−1 收盘前的数据，T 日开盘价成交。
+
+**修复了原版一个 bug**：原代码里「沪深300 vs 中证2000 比强弱决定选大/小市值」写在 `return` 之后，永远不执行，实际一直选小市值。这里保留原版行为作为默认（`size_direction=small`，方便和聚宽对比），选 `auto` 即为原作者本意。
+
+**数据**：全市场日线来自 baostock（免注册、无限流、含退市股），财报来自东方财富数据中心按报告期批量接口（一次请求拿全市场，带公告日）。首次同步约 20–30 分钟，之后每天增量 1–2 分钟：
+
+```bash
+python scripts/sync_panel_data.py --start 2023-01-01   # 或在 Web「策略回测 → 因子选股」里点「同步数据」
+```
+
+**实盘**：策略也出现在「我的账户 → 实时引擎」的策略下拉里，每周第一次 tick 用本地面板数据选股并下调仓单，14:00 后处理涨停打开卖出。依赖每天收盘后同步一次数据；数据超过 7 天未更新会自动跳过调仓。
+
+**与聚宽结果的差异**：聚宽部分因子有未公开的口径处理，本地按聚宽因子文档定义实现；日内时点用日线近似（9:30 → 开盘价，14:00 涨停检查 → 收盘价）。所以回测曲线接近但不会和聚宽完全一致。
+
+<!-- CS_BACKTEST_RESULT -->
 
 ### ⚡ 实时引擎（模拟 / 实盘）
 
@@ -307,10 +346,11 @@ web/static/
 | M8.9 | AI 自主研究员（agent loop + Markdown 复盘 + 可停 + 刷新恢复） | ✅ |
 | M9 | 实时引擎（每账户一线程 + 重启恢复 + 热更新） | ✅ |
 | M9.5 | 账户区分模拟/实盘 + QMT 券商对接（国金 / 华泰 / 东财等） | ✅ |
+| M9.7 | 全 A 横截面因子选股（聚宽小市值 AI 因子移植 + 本地面板数据 + 周频回测/实盘） | ✅ |
 | M10 | 日内高频（分钟级） | 🔜 |
 | M11 | 多策略组合 + 强化学习 | 🔜 |
 
-**测试**：`pytest` 覆盖 `data_layer / analysis / ai_analysis / backtest / paper_trade / strategies / execution / notify / web` 等模块，共 **20 个测试文件、194 个用例**，实测全部通过（Python 3.13 + pytest 9.2）。运行：
+**测试**：`pytest` 覆盖 `data_layer / analysis / ai_analysis / backtest / paper_trade / strategies / execution / notify / web` 等模块，共 **21 个测试文件、206 个用例**，实测全部通过（Python 3.13 + pytest 9.2）。运行：
 
 ```bash
 pytest -q

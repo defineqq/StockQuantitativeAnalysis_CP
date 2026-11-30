@@ -18,10 +18,19 @@ async function runBacktest() {
   btn.innerHTML = '<span class="spinner"></span> 提交中...';
 
   const body = { start, end, pool, limit, initial_cash: 100000 };
-  if (window.btStrategyType !== 'technical') {
+  if (window.btStrategyType === 'score') {
     body.min_score = parseFloat(document.getElementById('bt-min-score').value) || 0;
   }
-  if (window.btStrategyType === 'technical') {
+  if (window.btStrategyType === 'cross_section') {
+    body.strategy_type = 'cross_section';
+    body.strategy_id = 'small_cap_ai_factor';
+    body.strategy_params = {
+      max_hold: parseInt(document.getElementById('cs-max-hold').value) || 1,
+      size_direction: document.getElementById('cs-size').value,
+      cage_mode: document.getElementById('cs-cage').value,
+      skip_april: document.getElementById('cs-april').value === 'true',
+    };
+  } else if (window.btStrategyType === 'technical') {
     const id = document.getElementById('bt-strategy-id').value;
     if (!id) { alert('请选择技术策略'); btn.disabled = false; btn.textContent = '开始回测'; return; }
     const params = {};
@@ -113,7 +122,16 @@ window.stopBacktest = async function() {
 
 function renderBacktestResult(r) {
   document.getElementById('bt-result').classList.remove('hidden');
-  if (r.strategy_type === 'technical') {
+  if (r.strategy_type === 'cross_section') {
+    const p = r.params || {};
+    const sizeLabel = { small: '小市值', auto: '自动', large: '大市值' }[p.size_direction] || p.size_direction;
+    const bench = r.metrics.benchmark_return != null
+      ? ` · 基准中证500 <b>${(r.metrics.benchmark_return * 100).toFixed(2)}%</b>` : '';
+    document.getElementById('bt-meta').innerHTML = `
+      策略类型：<b>因子选股（全 A）</b> · 策略：<b>${r.strategy_name || r.strategy_id}</b>
+      <span class="text-slate-400">持股 ${p.max_hold} · ${sizeLabel} · 笼子 ${p.cage_mode} · 4 月空仓 ${p.skip_april ? '是' : '否'}</span>${bench}
+    `;
+  } else if (r.strategy_type === 'technical') {
     const paramStr = Object.entries(r.params || {}).map(([k, v]) => `${k}=${v}`).join(' ');
     document.getElementById('bt-meta').innerHTML = `
       策略类型：<b>技术指标</b> · 策略：<b>${r.strategy_id}</b>
@@ -142,19 +160,23 @@ function renderBacktestResult(r) {
       <div class="text-xl font-semibold mt-1 ${good ? 'text-red-600' : 'text-slate-700'}">${v}</div>
     </div>`).join('');
   if (btChart) btChart.destroy();
+  const datasets = [{
+    label: '策略净值 (¥)', data: r.snapshots.map(s => s.total),
+    borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)',
+    tension: 0.1, pointRadius: 0, fill: true,
+  }];
+  if (Array.isArray(r.benchmark) && r.benchmark.length === r.snapshots.length) {
+    datasets.push({
+      label: '基准 中证500', data: r.benchmark,
+      borderColor: '#94a3b8', borderDash: [4, 4], tension: 0.1, pointRadius: 0, fill: false,
+    });
+  }
   btChart = new Chart(document.getElementById('bt-chart'), {
     type: 'line',
-    data: {
-      labels: r.snapshots.map(s => s.date),
-      datasets: [{
-        label: '净值 (¥)', data: r.snapshots.map(s => s.total),
-        borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)',
-        tension: 0.1, pointRadius: 0, fill: true,
-      }],
-    },
+    data: { labels: r.snapshots.map(s => s.date), datasets },
     options: {
       scales: { x: { ticks: { maxTicksLimit: 12 } } },
-      plugins: { legend: { display: false } },
+      plugins: { legend: { display: datasets.length > 1 } },
     },
   });
   const trades = r.trades_sample || [];
@@ -177,7 +199,69 @@ function renderBacktestResult(r) {
         </tr>`).join('')}
       </tbody></table></div>
   ` : '';
+  const rbs = r.rebalances || [];
+  document.getElementById('bt-rebalances').innerHTML = rbs.length ? `
+    <details>
+      <summary class="cursor-pointer font-semibold text-sm text-slate-700 mb-2">最近 ${rbs.length} 次调仓明细</summary>
+      <div class="overflow-x-auto mt-2"><table class="min-w-full text-xs">
+        <thead class="bg-slate-50 text-slate-500"><tr>
+          <th class="px-3 py-2 text-left">日期</th><th class="px-3 py-2 text-left">目标持仓</th>
+          <th class="px-3 py-2 text-left">买入</th><th class="px-3 py-2 text-left">卖出</th>
+          <th class="px-3 py-2 text-left">价格笼子</th><th class="px-3 py-2 text-left">候选池</th>
+        </tr></thead><tbody>
+          ${rbs.slice().reverse().map(x => `<tr class="border-b border-slate-100">
+            <td class="px-3 py-1.5">${x.date}</td>
+            <td class="px-3 py-1.5 font-mono">${x.targets.join(', ') || '—'}</td>
+            <td class="px-3 py-1.5 font-mono text-red-600">${x.buys.join(', ') || '—'}</td>
+            <td class="px-3 py-1.5 font-mono text-emerald-600">${x.sells.join(', ') || '—'}</td>
+            <td class="px-3 py-1.5">${x.cage.low.toFixed(2)} ~ ${x.cage.up.toFixed(2)}</td>
+            <td class="px-3 py-1.5">${x.eligible} 只${x.prefer_large ? ' · 大市值' : ''}</td>
+          </tr>`).join('')}
+        </tbody></table></div>
+    </details>
+  ` : '';
 }
+
+// -------- 因子选股：本地面板数据状态 / 同步 --------
+let _panelPollTimer = null;
+
+window.refreshPanelStatus = async function () {
+  const el = document.getElementById('cs-data-status');
+  if (!el) return;
+  try {
+    const r = await API('/panel/status');
+    const d = r.data, s = r.sync;
+    const range = d.date_range ? `${d.date_range[0]} ~ ${d.date_range[1]}` : '无';
+    let html = `
+      <span>📦 本地数据：<b>${d.stocks_synced}</b> 只股票日线 · 区间 <b>${range}</b> · 财报文件 <b>${d.fundamental_files}</b> 个</span>`;
+    if (s.running) {
+      const pct = s.total ? Math.round(s.done / s.total * 100) : 0;
+      html += `<span class="text-blue-600"><span class="spinner"></span> 同步中（${s.stage} ${s.done}/${s.total || '?'}，${pct}%）</span>`;
+      if (!_panelPollTimer) _panelPollTimer = setInterval(window.refreshPanelStatus, 3000);
+    } else {
+      if (_panelPollTimer) { clearInterval(_panelPollTimer); _panelPollTimer = null; }
+      if (s.message) html += `<span class="text-slate-500">${s.message}</span>`;
+      html += `<button onclick="startPanelSync()" class="ml-auto btn btn-ghost text-xs py-1">🔄 同步/更新数据</button>`;
+    }
+    if (!d.wide_built_at && !s.running) {
+      html += `<div class="w-full text-amber-700">首次使用需要先同步全市场数据（日线 + 财报，约 20–30 分钟，之后每天增量 1–2 分钟）。</div>`;
+    }
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = `<span class="text-red-500">数据状态获取失败：${e.message}</span>`;
+  }
+};
+
+window.startPanelSync = async function () {
+  const start = document.getElementById('bt-start').value;
+  // 长周期因子（Price1Y 等）需要回测起点前约 1 年的数据
+  const d = new Date(start || Date.now());
+  d.setFullYear(d.getFullYear() - 1);
+  try {
+    await API('/panel/sync', { method: 'POST', body: JSON.stringify({ start: d.toISOString().slice(0, 10) }) });
+  } catch (e) { alert('启动同步失败: ' + e.message); }
+  window.refreshPanelStatus();
+};
 
 async function loadBacktestHistory() {
   const el = document.getElementById('bt-history-list');

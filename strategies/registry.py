@@ -60,6 +60,7 @@ def load_all_presets() -> None:
         momentum_20,
         triple_screen,
     )
+    from strategies import cross_section  # noqa: F401  横截面因子选股
 
 
 def load_user_strategies() -> None:

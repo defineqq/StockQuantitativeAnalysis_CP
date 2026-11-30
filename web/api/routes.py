@@ -110,7 +110,7 @@ class BacktestRequest(BaseModel):
     preset: str = Field("balanced", description="打分权重预设（strategy_type=score 时）")
 
     # 新增：策略类型
-    strategy_type: str = Field("score", description="score=四维打分策略 / technical=技术指标策略")
+    strategy_type: str = Field("score", description="score=四维打分策略 / technical=技术指标策略 / cross_section=全市场因子选股")
     strategy_id: Optional[str] = Field(None, description="strategy_type=technical 时指定策略 id")
     strategy_params: Optional[dict] = Field(None, description="策略参数（覆盖默认）")
 
@@ -868,6 +868,9 @@ def backtest_run(req: BacktestRequest):
     from backtest import engine
     from backtest.tasks import start_task
 
+    if req.strategy_type == "cross_section":
+        return _start_cross_section_backtest(req)
+
     symbols, strategy_fn, strategy_kwargs, display_name, display_meta = _prepare_backtest(req)
     label = f"{display_name} · {req.pool} · {req.start}~{req.end}"
 
@@ -891,6 +894,107 @@ def backtest_run(req: BacktestRequest):
         "label": task.label,
         "started_at": task.started_at,
     }
+
+
+def _start_cross_section_backtest(req: BacktestRequest):
+    """全市场横截面因子选股回测（small_cap_ai_factor 等）。"""
+    from backtest import cross_section as cs_engine
+    from backtest.tasks import start_task
+    from strategies.registry import bootstrap, registry
+
+    bootstrap()
+    sid = req.strategy_id or "small_cap_ai_factor"
+    strat = registry.get(sid)
+    if strat is None or not getattr(strat, "cross_section", False):
+        raise HTTPException(400, f"{sid} 不是横截面选股策略")
+    from data_layer import panel
+    if panel.status()["wide_built_at"] is None:
+        raise HTTPException(409, "本地还没有全市场面板数据，请先点「同步数据」（首次约 20–30 分钟）")
+    label = f"{strat.meta.name} · 全A · {req.start}~{req.end}"
+
+    def run_fn(progress_cb):
+        result = cs_engine.run(strategy_id=sid, start=req.start, end=req.end,
+                               initial_cash=req.initial_cash, params=req.strategy_params or {},
+                               progress_cb=progress_cb)
+        snaps = result["snapshots"].copy()
+        snaps["date"] = snaps["date"].astype(str)
+        trades = result["portfolio"].trades
+        return {
+            "strategy_type": "cross_section",
+            "strategy": sid,
+            "strategy_id": sid,
+            "strategy_name": strat.meta.name,
+            "params": result["params"],
+            "metrics": result["metrics"],
+            "snapshots": snaps.to_dict(orient="records"),
+            "benchmark": result["benchmark"],
+            "benchmark_code": result["benchmark_code"],
+            "trades_count": len(trades),
+            "trades_sample": [
+                {"date": t.date, "symbol": t.symbol, "side": t.side,
+                 "shares": t.shares, "price": t.price, "reason": t.reason}
+                for t in trades[-20:]
+            ],
+            "rebalances": [
+                {"date": r["date"], "targets": r["targets"], "buys": r["buys"], "sells": r["sells"],
+                 "cage": r["cage"], "prefer_large": r["size"]["prefer_large"], "eligible": r["eligible"]}
+                for r in result["rebalances"][-30:]
+            ],
+        }
+
+    task = start_task(label=label, request=req.model_dump(), run_fn=run_fn)
+    return {"task_id": task.task_id, "status": task.status, "label": task.label,
+            "started_at": task.started_at}
+
+
+# ---- 全市场面板数据（横截面选股用） ----
+
+_PANEL_SYNC: dict = {"running": False, "stage": None, "done": 0, "total": 0,
+                     "started_at": None, "finished_at": None, "errors": [], "message": None}
+
+
+class PanelSyncRequest(BaseModel):
+    start: str = Field("2023-01-01", description="日线起始日（建议比回测起点早 1 年以上，长周期因子需要）")
+    end: Optional[str] = None
+    fund_start_year: int = 2018
+    workers: int = 6
+
+
+@router.get("/panel/status", summary="全市场面板数据状态")
+def panel_status():
+    from data_layer import panel
+    return {"data": panel.status(), "sync": _PANEL_SYNC}
+
+
+@router.post("/panel/sync", summary="后台同步全市场日线 + 财报")
+def panel_sync(req: PanelSyncRequest):
+    import threading
+    from datetime import date as _date
+    from data_layer import panel
+
+    if _PANEL_SYNC["running"]:
+        return {"started": False, "sync": _PANEL_SYNC}
+    end = req.end or _date.today().strftime("%Y-%m-%d")
+
+    def _run():
+        _PANEL_SYNC.update(running=True, stage="财报", done=0, total=0, errors=[], message=None,
+                           started_at=datetime.now().isoformat(timespec="seconds"), finished_at=None)
+        try:
+            def prog(d, n):
+                _PANEL_SYNC.update(done=d, total=n)
+            r1 = panel.sync_fundamentals(req.fund_start_year, progress=prog)
+            _PANEL_SYNC["stage"] = "日线"
+            r2 = panel.sync_daily(req.start, end, workers=req.workers, progress=prog)
+            _PANEL_SYNC["errors"] = (r1.errors + r2.errors)[:50]
+            _PANEL_SYNC["message"] = f"完成：{r2.done} 只股票，新增 {r2.added_rows} 行"
+        except Exception as e:  # noqa: BLE001
+            _PANEL_SYNC["message"] = f"失败：{type(e).__name__}: {e}"
+        finally:
+            _PANEL_SYNC.update(running=False, stage=None,
+                               finished_at=datetime.now().isoformat(timespec="seconds"))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"started": True, "sync": _PANEL_SYNC}
 
 
 @router.get("/backtest/tasks", summary="回测历史任务列表（含正在跑的）")

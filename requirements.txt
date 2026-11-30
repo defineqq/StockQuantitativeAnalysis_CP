@@ -10,6 +10,13 @@ akshare>=1.12.0
 # 回测（Qbot 已依赖 backtrader）
 backtrader>=1.9.76.123
 
+# 全市场面板数据（横截面因子选股）
+baostock>=0.8.9
+requests>=2.31
+
+# 自动截图（可选，scripts/take_screenshots.py；使用本机 Edge/Chrome）
+playwright>=1.40
+
 # 配置 & 缓存
 pyyaml>=6.0
 pyarrow>=15.0            # parquet 缓存需要

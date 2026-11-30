@@ -13,6 +13,7 @@ async function loadBacktestStrategies() {
   const sel = document.getElementById('bt-strategy-id');
   const optgroups = {};
   allStrategies.forEach(s => {
+    if (s.kind === 'cross_section') return;  // 因子选股走单独的回测类型
     if (!optgroups[s.kind]) optgroups[s.kind] = [];
     optgroups[s.kind].push(s);
   });

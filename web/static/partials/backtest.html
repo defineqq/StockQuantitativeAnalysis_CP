@@ -8,6 +8,18 @@
       <div class="mb-4 flex gap-2">
         <button class="bt-type active px-3 py-2 rounded-lg border-2 border-blue-500 bg-blue-50 text-blue-700 text-sm" data-type="score">📊 打分策略</button>
         <button class="bt-type px-3 py-2 rounded-lg border-2 border-slate-200 text-slate-700 text-sm" data-type="technical">🧪 技术指标策略</button>
+        <button class="bt-type px-3 py-2 rounded-lg border-2 border-slate-200 text-slate-700 text-sm" data-type="cross_section">🧮 因子选股（全 A）</button>
+      </div>
+
+      <!-- 因子选股说明 -->
+      <div id="bt-desc-cross_section" class="hidden p-4 bg-violet-50 border border-violet-100 rounded-lg mb-6">
+        <div class="font-semibold text-sm text-violet-900 mb-1">📋 小市值 AI 因子选股（移植自聚宽社区）</div>
+        <div class="text-xs text-violet-800 leading-relaxed">
+          每周第一个交易日开盘，在<b>全 A</b>（剔除次新 / 科创北交 / ST）里用 <b>5 组线性因子模型</b>（17 个因子 × 回归系数）打分，
+          每组取前 10% → EPS&gt;0 → 按流通市值从小到大 → 过滤停牌 / 涨跌停 / <b>动态价格笼子</b> → 取第一只。<br>
+          昨日涨停的持仓不卖，涨停打开再卖；<b>每年 4 月空仓</b>。成本：万三佣金（最低 5 元）+ 千一印花税，无滑点（与原版一致）。<br>
+          财报因子按<b>公告日</b>对齐，不会用到回测当时还没公布的财报。
+        </div>
       </div>
 
       <!-- 打分策略说明 -->
@@ -56,10 +68,42 @@
         <div id="bt-strategy-desc" class="mt-2 text-xs text-slate-500"></div>
       </div>
 
+      <!-- 因子选股参数 + 数据同步 -->
+      <div id="bt-params-cross_section" class="hidden mb-3">
+        <div id="cs-data-status" class="p-3 mb-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600 flex flex-wrap items-center gap-3">
+          <span>正在检查本地数据…</span>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div><div class="label">最多持股数</div><input id="cs-max-hold" type="number" value="1" min="1" max="10" class="field"></div>
+          <div>
+            <div class="label">市值方向</div>
+            <select id="cs-size" class="field">
+              <option value="small">小市值（原版实际行为）</option>
+              <option value="auto">自动（沪深300 vs 国证2000 强弱）</option>
+              <option value="large">大市值</option>
+            </select>
+          </div>
+          <div>
+            <div class="label">价格笼子</div>
+            <select id="cs-cage" class="field">
+              <option value="dynamic">动态（低密度价格区间）</option>
+              <option value="fixed">固定 5~10 元</option>
+            </select>
+          </div>
+          <div>
+            <div class="label">4 月空仓</div>
+            <select id="cs-april" class="field"><option value="true">是</option><option value="false">否</option></select>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-400 mt-2">
+          原版有个 bug：「沪深300 vs 中证2000 决定选大/小市值」的代码永远执行不到，实际一直选小市值。这里默认保持原版行为，选「自动」即为原作者本意。
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
         <div><div class="label">开始日期</div><input id="bt-start" type="date" class="field"></div>
         <div><div class="label">结束日期</div><input id="bt-end" type="date" class="field"></div>
-        <div>
+        <div id="bt-pool-wrap">
           <div class="label flex items-center gap-1">
             股票池
           </div>
@@ -68,7 +112,7 @@
             <option value="000905">中证 500</option>
           </select>
         </div>
-        <div>
+        <div id="bt-limit-wrap">
           <div class="label flex items-center gap-1">
             池大小
             <span class="info relative">
@@ -112,6 +156,7 @@
         <div id="bt-metrics" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div>
         <canvas id="bt-chart" height="120"></canvas>
         <div id="bt-trades" class="mt-6"></div>
+        <div id="bt-rebalances" class="mt-6"></div>
       </div>
 
       <!-- 历史回测任务 -->

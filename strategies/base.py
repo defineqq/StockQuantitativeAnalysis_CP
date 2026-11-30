@@ -21,6 +21,7 @@ class StrategyKind(str, Enum):
     PRESET = "preset"           # 预置库
     BUILDER = "builder"         # 条件构建器生成
     PYTHON = "python"           # 用户 Python 代码
+    CROSS_SECTION = "cross_section"  # 全市场横截面因子选股（定期调仓，见 strategies/cross_section/）
 
 
 class SignalAction(str, Enum):

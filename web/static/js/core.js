@@ -59,13 +59,20 @@ document.querySelectorAll('.lab-subtab').forEach(btn => {
 // Backtest strategy type toggle
 function _applyBtType(type) {
   window.btStrategyType = type;
-  document.getElementById('bt-desc-score').classList.toggle('hidden', type !== 'score');
-  document.getElementById('bt-params-score').classList.toggle('hidden', type !== 'score');
-  document.getElementById('bt-desc-technical').classList.toggle('hidden', type !== 'technical');
-  document.getElementById('bt-params-technical').classList.toggle('hidden', type !== 'technical');
-  // 综合分下限只对打分策略生效，技术策略下隐藏避免混淆
+  for (const t of ['score', 'technical', 'cross_section']) {
+    const desc = document.getElementById(`bt-desc-${t}`);
+    const params = document.getElementById(`bt-params-${t}`);
+    if (desc) desc.classList.toggle('hidden', type !== t);
+    if (params) params.classList.toggle('hidden', type !== t);
+  }
+  // 综合分下限只对打分策略生效；因子选股固定全 A，不用股票池/池大小
   const wrap = document.getElementById('bt-min-score-wrap');
   if (wrap) wrap.classList.toggle('hidden', type !== 'score');
+  for (const id of ['bt-pool-wrap', 'bt-limit-wrap']) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', type === 'cross_section');
+  }
+  if (type === 'cross_section' && window.refreshPanelStatus) window.refreshPanelStatus();
 }
 document.querySelectorAll('.bt-type').forEach(btn => {
   btn.addEventListener('click', () => {

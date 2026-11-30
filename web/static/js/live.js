@@ -13,8 +13,8 @@ async function loadLiveStrategies() {
     // 保留当前选中项；按 kind 分组显示，与策略实验室对齐（中文名 · 英文 id）
     const cur = sel.value;
     sel.innerHTML = '<option value="">— 只跑手动下单 —</option>';
-    const kindLabel = { preset: '📦 预置策略', builder: '🎛️ 条件构建', python: '🐍 Python' };
-    const groups = { preset: [], builder: [], python: [] };
+    const kindLabel = { preset: '📦 预置策略', builder: '🎛️ 条件构建', python: '🐍 Python', cross_section: '🧮 因子选股（全 A · 周调仓）' };
+    const groups = { cross_section: [], preset: [], builder: [], python: [] };
     r.strategies.forEach(s => {
       if (groups[s.kind]) groups[s.kind].push(s);
     });

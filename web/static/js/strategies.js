@@ -17,6 +17,12 @@ function _idBadge(id) {
   return `<code class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">${id}</code>`;
 }
 
+window.gotoCrossSectionBacktest = function () {
+  document.querySelector('[data-tab="backtest"]').click();
+  const btn = document.querySelector('.bt-type[data-type="cross_section"]');
+  if (btn) btn.click();
+};
+
 async function loadPresetStrategies() {
   try {
     const r = await API('/strategies');
@@ -24,9 +30,29 @@ async function loadPresetStrategies() {
     const preset = r.strategies.filter(s => s.kind === 'preset');
     const builder = r.strategies.filter(s => s.kind === 'builder');
     const python = r.strategies.filter(s => s.kind === 'python');
+    const crossSection = r.strategies.filter(s => s.kind === 'cross_section');
     const list = document.getElementById('preset-strategy-list');
 
-    list.innerHTML = preset.map(s => `
+    const csHtml = crossSection.map(s => `
+      <div class="border border-violet-200 bg-violet-50 rounded-lg p-4 hover:shadow-md transition-shadow">
+        <div class="flex items-start justify-between mb-2 gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-semibold">🧮 ${s.name}</span>
+              ${_idBadge(s.id)}
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5">${s.category} · ${s.tags.join(' · ')}</div>
+          </div>
+          <button onclick="gotoCrossSectionBacktest()"
+            class="text-xs px-2 py-1 rounded bg-violet-600 text-white hover:bg-violet-700 whitespace-nowrap">
+            📊 去回测
+          </button>
+        </div>
+        <div class="text-sm text-slate-600 leading-relaxed">${s.description}</div>
+      </div>
+    `).join('');
+
+    list.innerHTML = csHtml + preset.map(s => `
       <div class="border border-slate-200 rounded-lg p-4 hover:shadow-md transition-shadow">
         <div class="flex items-start justify-between mb-2 gap-2">
           <div class="min-w-0 flex-1">

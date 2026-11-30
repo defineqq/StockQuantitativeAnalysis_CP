@@ -252,6 +252,9 @@ class LiveRunner:
         strat = registry.get(self.strategy_id) if self.strategy_id else None
         if strat is None:
             return
+        if getattr(strat, "cross_section", False):
+            self._run_cross_section_once(strat, prices)
+            return
 
         active_syms = {o.symbol for o in self.broker.query_orders(active_only=True)}
         symbols = self._resolve_symbols(prices)
@@ -295,6 +298,56 @@ class LiveRunner:
                     )
             except Exception:
                 continue
+
+    # ---- 横截面因子选股（每周调仓一次） --------------------------
+
+    def _run_cross_section_once(self, strat, prices: dict[str, float]) -> None:
+        """
+        每周第一个交易日开盘后（第一次 tick）用本地面板数据选股、发调仓委托；同一周内只做一次。
+        盘中 14:00 后：昨日涨停的持仓如果涨停打开，卖出。4 月清仓。
+        选股依赖本地面板数据（需每天收盘后同步：python scripts/sync_panel_data.py）。
+        """
+        from execution.cross_section_live import plan_rebalance, plan_intraday_exits
+
+        now = datetime.now()
+        params = strat.merged_params(self.strategy_params)
+        active = {o.symbol for o in self.broker.query_orders(active_only=True)}
+        week_key = "%d-W%02d" % now.isocalendar()[:2]
+
+        if self.state.strategy_params.get("_last_rebalance_week") != week_key:
+            plan = plan_rebalance(strat, params, list(self.portfolio.positions), prices)
+            self.state.strategy_params = {**self.strategy_params, "_last_rebalance_week": week_key,
+                                          "_last_plan": {k: plan[k] for k in ("targets", "cage", "note")}}
+            for sym in plan["sell"]:
+                if sym in active or sym not in self.portfolio.positions:
+                    continue
+                self.broker.submit_order(symbol=sym, side=OrderSide.SELL,
+                                         shares=self.portfolio.positions[sym].shares,
+                                         limit_price=round(prices[sym] * 0.995, 2),
+                                         reason=f"{strat.meta.name}: 调仓卖出")
+            # 卖出成交前现金还没回来：按"现金 + 待卖市值"估算预算
+            pending_cash = sum(self.portfolio.positions[s].shares * prices.get(s, 0)
+                               for s in plan["sell"] if s in self.portfolio.positions)
+            budget_total = self.portfolio.cash + pending_cash
+            slots = max(1, len(plan["targets"]) - (len(self.portfolio.positions) - len(plan["sell"])))
+            for sym in plan["buy"]:
+                if sym in active or sym not in prices:
+                    continue
+                price = prices[sym]
+                shares = int(budget_total / slots / price / 100) * 100
+                if shares >= 100:
+                    self.broker.submit_order(symbol=sym, side=OrderSide.BUY, shares=shares,
+                                             limit_price=round(price * 1.005, 2),
+                                             reason=f"{strat.meta.name}: 因子选股")
+            return
+
+        for sym, reason in plan_intraday_exits(params, list(self.portfolio.positions), prices, now):
+            if sym in active or sym not in self.portfolio.positions:
+                continue
+            self.broker.submit_order(symbol=sym, side=OrderSide.SELL,
+                                     shares=self.portfolio.positions[sym].shares,
+                                     limit_price=round(prices[sym] * 0.995, 2),
+                                     reason=f"{strat.meta.name}: {reason}")
 
 
 def get_runner(account: str) -> Optional[LiveRunner]:

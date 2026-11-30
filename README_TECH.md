@@ -534,6 +534,32 @@ rm -rf vendor/Qbot/.git vendor/Qbot/dev/*.whl vendor/Qbot/docs/tutorials_code \
 
 ---
 
+## 十一·五、横截面因子选股（`strategies/cross_section/` + `backtest/cross_section.py`）
+
+技术策略是"单只股票时间序列 → 每根 K 线一个信号"，横截面策略是"每个调仓日在全市场打分 → 目标持仓列表"，所以单独一套：
+
+```
+data_layer/panel.py               全市场面板数据：baostock 日线（不复权，含 preclose/换手/停牌/ST）
+                                  + 东财按报告期批量财报（带 NOTICE_DATE）→ 宽表 parquet（日期 × 代码）
+strategies/factors.py             17 个聚宽因子：价量因子整表向量化；财报因子 FundamentalStore.factors_at(cutoff)
+                                  只用 notice_date ≤ cutoff 的报告，TTM = 本期累计 + 上年年报 − 上年同期累计
+strategies/cross_section/
+  small_cap_ai.py                 纯函数：eligible_codes / price_cage / size_direction / limit_prices / select_targets
+                                  + SmallCapAIFactorStrategy（kind=cross_section，注册进策略库）
+backtest/cross_section.py         日循环：开盘调仓 → 收盘涨停打开卖出 → 估值；除权按 preclose 调整持仓
+execution/cross_section_live.py   实时引擎的周度调仓计划，与回测共用同一组纯函数
+scripts/sync_panel_data.py        命令行同步数据
+```
+
+关键口径：
+- **复权**：不存复权价。收益 = `close / preclose − 1`（交易所在除权日给出的 preclose 已是除权参考价），链式累乘得到复权价格指数，没有前复权的未来函数。
+- **流通市值** = `close × volume / (turn / 100)`，用换手率反推流通股本。
+- **涨跌停价** = `round(preclose × (1 ± 10%/20%/5%), 2)`，主板 10%、创业板 20%、ST 5%。
+- **回测时点**：T 日调仓用 T−1 收盘为止的因子 + T 日开盘价判断涨跌停/价格笼子，并以开盘价成交。
+- Web API：`POST /api/backtest/run`（`strategy_type=cross_section`）、`GET /api/panel/status`、`POST /api/panel/sync`。
+
+---
+
 ## 十二、扩展开发指南
 
 ### 加一个新的数据源
@@ -619,7 +645,7 @@ execution/tests/     实时 runner / broker
 notify/tests/        通知分发
 web/api/tests/       Web API
                      ────
-        20 个测试文件 · 194 个用例（实测全部通过）
+        21 个测试文件 · 206 个用例（实测全部通过）
 ```
 
 ### pytest 配置（`pytest.ini`）
