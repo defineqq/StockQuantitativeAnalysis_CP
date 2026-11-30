@@ -8,7 +8,7 @@ hello_qbot.py — 最小验证示例
     3. Qbot 提供的策略能被复用
 
 用法：
-    cd /home/gem/tonghuashunAI
+    cd /home/gem/StockQuantitativeAnalysis_CP
     source .venv/bin/activate     # 先建好虚拟环境并装依赖
     python examples/hello_qbot.py
 

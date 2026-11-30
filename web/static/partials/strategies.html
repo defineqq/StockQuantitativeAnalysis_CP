@@ -1,0 +1,107 @@
+  <!-- ============ 策略实验室 ============ -->
+  <section id="tab-strategies" class="tab-panel hidden space-y-6">
+    <div class="card p-6">
+      <h2 class="text-xl font-semibold mb-1">🧪 策略实验室</h2>
+      <p class="text-sm text-slate-500 mb-4">浏览预置策略、创建自定义策略。所有策略都可在"策略回测"里跑历史验证。</p>
+
+      <div class="flex gap-4 border-b border-slate-200 mb-4">
+        <button class="lab-subtab active py-2 px-1 border-b-2 border-blue-500 text-blue-600 text-sm font-medium" data-subtab="preset">📦 预置策略库</button>
+        <button class="lab-subtab py-2 px-1 border-b-2 border-transparent text-slate-500 text-sm" data-subtab="builder">🎛️ 条件构建器</button>
+        <button class="lab-subtab py-2 px-1 border-b-2 border-transparent text-slate-500 text-sm" data-subtab="python">🐍 Python 代码</button>
+      </div>
+
+      <!-- 预置策略库 -->
+      <div id="lab-preset" class="lab-panel">
+        <div id="preset-strategy-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="text-slate-400 text-sm">加载中...</div>
+        </div>
+      </div>
+
+      <!-- 条件构建器 -->
+      <div id="lab-builder" class="lab-panel hidden">
+        <div class="p-4 bg-blue-50 border border-blue-100 rounded-lg mb-4 text-sm">
+          <div class="font-semibold text-blue-900 mb-1">🎛️ 什么是条件构建器？</div>
+          <div class="text-blue-800">选一些技术指标条件（如 5日线上穿20日线 + MACD 金叉），配置成买入条件、卖出条件，保存为你自己的策略。之后可以在"策略回测"里选它跑。</div>
+        </div>
+
+        <!-- AI 对话生成 -->
+        <div class="p-4 bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-200 rounded-lg mb-6">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-lg">🤖</span>
+            <span class="font-semibold text-purple-900 text-sm">AI 助手：用一句话描述你要的策略</span>
+            <span id="ai-provider-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded bg-white text-slate-500 border border-slate-200">检测中…</span>
+          </div>
+          <div class="text-xs text-purple-800 mb-3">
+            例子：<span class="italic">"5 日线金叉 20 日线且当日放量 2 倍以上就买，跌破 20 日线就卖"</span>；
+            <span class="italic">"MACD 金叉 + KDJ 超卖买入，RSI 超买或者跌破 5 日线卖"</span>
+          </div>
+          <textarea id="ai-prompt" rows="3" class="field text-sm mb-2"
+            placeholder="用中文描述买入/卖出的条件，AI 会自动把它转成规则填到下面的表单里。"></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="runAiGenerate(false)" id="ai-gen-btn" class="btn btn-primary">
+              <span id="ai-gen-btn-text">✨ 生成到下面表单</span>
+            </button>
+            <button onclick="runAiGenerate(true)" id="ai-save-btn" class="btn btn-ghost">💾 生成并直接保存为策略</button>
+            <span id="ai-gen-status" class="text-sm text-slate-500 ml-2"></span>
+          </div>
+          <div id="ai-notes" class="hidden mt-3 p-3 bg-white/70 rounded text-xs text-slate-700 border border-slate-200"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+          <div><div class="label">策略 ID（英文/数字）</div><input id="builder-id" type="text" placeholder="my_ma_macd" class="field"></div>
+          <div><div class="label">策略名称（显示用）</div><input id="builder-name" type="text" placeholder="我的均线+MACD" class="field"></div>
+        </div>
+
+        <div class="mt-4">
+          <div class="font-semibold text-sm mb-2 text-slate-700">📈 买入条件</div>
+          <div class="mb-2">
+            <label class="text-xs mr-3">规则关系:</label>
+            <label class="mr-3 text-xs"><input type="radio" name="buy-logic" value="AND" checked> 全部满足 (AND)</label>
+            <label class="text-xs"><input type="radio" name="buy-logic" value="OR"> 任一满足 (OR)</label>
+          </div>
+          <div id="buy-rules" class="space-y-2"></div>
+          <button onclick="addRule('buy')" class="mt-2 text-xs px-2 py-1 bg-slate-100 rounded hover:bg-slate-200">+ 添加规则</button>
+        </div>
+
+        <div class="mt-6">
+          <div class="font-semibold text-sm mb-2 text-slate-700">📉 卖出条件</div>
+          <div class="mb-2">
+            <label class="text-xs mr-3">规则关系:</label>
+            <label class="mr-3 text-xs"><input type="radio" name="sell-logic" value="AND"> 全部满足 (AND)</label>
+            <label class="text-xs"><input type="radio" name="sell-logic" value="OR" checked> 任一满足 (OR)</label>
+          </div>
+          <div id="sell-rules" class="space-y-2"></div>
+          <button onclick="addRule('sell')" class="mt-2 text-xs px-2 py-1 bg-slate-100 rounded hover:bg-slate-200">+ 添加规则</button>
+        </div>
+
+        <div class="mt-6 flex items-center gap-2">
+          <button onclick="saveBuilder()" id="save-builder-btn" class="btn btn-primary">保存策略</button>
+          <span id="builder-status" class="text-sm text-slate-500"></span>
+        </div>
+      </div>
+
+      <!-- Python 代码 -->
+      <div id="lab-python" class="lab-panel hidden">
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-lg mb-4 text-sm">
+          <div class="font-semibold text-amber-900 mb-1">⚠️ Python 策略（高级用户）</div>
+          <div class="text-amber-800">直接写 Python 代码定义策略。需要基本的 pandas 知识。**代码会在你的服务器上直接执行**，请确保只保存你自己写的代码。</div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="md:col-span-1">
+            <div class="text-sm font-semibold mb-2">已保存</div>
+            <ul id="py-list" class="text-sm space-y-1"></ul>
+            <button onclick="newPythonFile()" class="mt-3 btn btn-ghost text-xs w-full">+ 新建</button>
+          </div>
+          <div class="md:col-span-3">
+            <div class="flex gap-2 mb-2">
+              <input id="py-filename" type="text" placeholder="my_strategy.py" class="field flex-1">
+              <button onclick="savePython()" class="btn btn-primary">保存</button>
+              <button onclick="deletePython()" class="btn btn-ghost text-red-500">删除</button>
+            </div>
+            <textarea id="py-source" class="field font-mono text-xs" style="min-height: 400px; resize: vertical"></textarea>
+            <div id="py-status" class="text-sm mt-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>

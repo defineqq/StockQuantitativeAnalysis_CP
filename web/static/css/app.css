@@ -1,0 +1,55 @@
+/* app.css — 原 index.html 内联 <style> 抽出 */
+
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .prose h1,h2,h3 { font-weight: 600; margin: 0.75rem 0 0.5rem; }
+    .prose h1 { font-size: 1.4rem; }
+    .prose h2 { font-size: 1.15rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.25rem; }
+    .prose h3 { font-size: 1rem; }
+    .prose p,.prose li { margin: 0.4rem 0; line-height: 1.7; }
+    .prose ul,.prose ol { margin-left: 1.4rem; }
+    .prose table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9em; }
+    .prose th,.prose td { border: 1px solid #e5e7eb; padding: 0.3rem 0.6rem; }
+    .prose th { background: #f9fafb; font-weight: 600; }
+    .prose code { background: #f3f4f6; padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; }
+    .tab-btn { position: relative; }
+    .tab-btn.active { color: #3b82f6; }
+    .tab-btn.active::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
+      height: 2px; background: #3b82f6; border-radius: 1px;
+    }
+    /* 分数条 */
+    .score-bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+    .score-bar > div { height: 100%; transition: width 0.4s; }
+    /* Tooltip */
+    .info { cursor: help; }
+    .info:hover .tip { display: block; }
+    .tip {
+      display: none; position: absolute; z-index: 10;
+      background: #1f2937; color: white; padding: 0.5rem 0.75rem;
+      border-radius: 6px; font-size: 12px; line-height: 1.5;
+      max-width: 260px; margin-top: 4px;
+    }
+    .tip::before {
+      content: ''; position: absolute; top: -4px; left: 12px;
+      border: 4px solid transparent; border-bottom-color: #1f2937;
+    }
+    /* 加载动画 */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid #e5e7eb;
+      border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.8s linear infinite;
+      display: inline-block; vertical-align: middle;
+    }
+    /* 卡片 */
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    /* 按钮 */
+    .btn { padding: 0.5rem 1rem; border-radius: 8px; font-weight: 500; font-size: 14px; transition: all 0.15s; cursor: pointer; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-primary:hover:not(:disabled) { background: #2563eb; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost { background: #f3f4f6; color: #374151; }
+    .btn-ghost:hover { background: #e5e7eb; }
+    /* 输入 */
+    .field { padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; width: 100%; }
+    .field:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }

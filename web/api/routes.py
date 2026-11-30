@@ -126,7 +126,7 @@ class NewPortfolioRequest(BaseModel):
 
 
 class NotifyTestRequest(BaseModel):
-    title: str = "tonghuashunAI 测试通知"
+    title: str = "StockQuantitativeAnalysis_CP 测试通知"
     text: str = "这是一条测试消息，若收到说明通知渠道配置成功。"
 
 
@@ -1312,7 +1312,7 @@ def save_settings(req: SaveSettingsRequest):
             os.environ[k] = v  # 立即生效
 
     # 重写 .env 文件
-    lines = ["# tonghuashunAI 配置文件（Web 设置页自动生成/维护）", ""]
+    lines = ["# StockQuantitativeAnalysis_CP 配置文件（Web 设置页自动生成/维护）", ""]
     lines.append("# ============ LLM API ============")
     for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "LLM_PROVIDER"):
         lines.append(f'{k}={env_file.get(k, "")}')

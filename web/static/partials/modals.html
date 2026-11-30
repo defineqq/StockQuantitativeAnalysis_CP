@@ -1,0 +1,85 @@
+<!-- 自定义权重弹窗 -->
+<div id="custom-weight-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+  <div class="bg-white rounded-xl w-full max-w-md p-6 shadow-2xl">
+    <h3 class="text-lg font-semibold mb-1">🎛️ 自定义打分权重</h3>
+    <p class="text-xs text-slate-500 mb-4">四个维度的权重会自动归一化到合计 100%。想只看某一维就把它调到 100 其他调 0。</p>
+    <div class="space-y-3">
+      <div>
+        <div class="flex justify-between text-sm mb-1">
+          <span>📈 技术面</span><span><span id="cw-tech-val">35</span>%</span>
+        </div>
+        <input id="cw-tech" type="range" min="0" max="100" value="35" class="w-full">
+        <div class="text-xs text-slate-400">均线、动量、RSI、量能</div>
+      </div>
+      <div>
+        <div class="flex justify-between text-sm mb-1">
+          <span>💰 基本面</span><span><span id="cw-fund-val">20</span>%</span>
+        </div>
+        <input id="cw-fund" type="range" min="0" max="100" value="20" class="w-full">
+        <div class="text-xs text-slate-400">估值、ROE、增长</div>
+      </div>
+      <div>
+        <div class="flex justify-between text-sm mb-1">
+          <span>🧠 情绪面</span><span><span id="cw-sent-val">20</span>%</span>
+        </div>
+        <input id="cw-sent" type="range" min="0" max="100" value="20" class="w-full">
+        <div class="text-xs text-slate-400">AI 读公告的评分（需开启 AI）</div>
+      </div>
+      <div>
+        <div class="flex justify-between text-sm mb-1">
+          <span>💵 资金面</span><span><span id="cw-money-val">25</span>%</span>
+        </div>
+        <input id="cw-money" type="range" min="0" max="100" value="25" class="w-full">
+        <div class="text-xs text-slate-400">北向资金、主力净流入、换手</div>
+      </div>
+    </div>
+    <div class="mt-4 p-3 bg-slate-50 rounded text-sm">
+      合计（归一化后）：<span id="cw-total" class="font-semibold">100%</span>
+    </div>
+    <div class="mt-5 flex justify-end gap-2">
+      <button onclick="closeCustomWeight()" class="btn btn-ghost">取消</button>
+      <button onclick="applyCustomWeight()" class="btn btn-primary">应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 预设权重说明弹窗 -->
+<div id="preset-help-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+  <div class="bg-white rounded-xl w-full max-w-2xl p-6 shadow-2xl max-h-[80vh] overflow-auto">
+    <div class="flex items-start justify-between mb-4">
+      <h3 class="text-lg font-semibold">📚 五种选股风格详解</h3>
+      <button onclick="closePresetHelp()" class="text-slate-400 hover:text-slate-700">✕</button>
+    </div>
+    <div class="space-y-4 text-sm">
+      <div class="p-4 bg-slate-50 rounded-lg">
+        <div class="font-semibold mb-1">⚖️ 均衡型（推荐新手）</div>
+        <div class="text-xs text-slate-500 mb-2">权重：技术 35% · 基本 20% · 情绪 20% · 资金 25%</div>
+        <div class="text-slate-700">四维度接近等权，稍偏技术和资金。<b>不预设偏好</b>，适合不了解自己风格的用户。</div>
+      </div>
+      <div class="p-4 bg-slate-50 rounded-lg">
+        <div class="font-semibold mb-1">🚀 动量型（短线波段）</div>
+        <div class="text-xs text-slate-500 mb-2">权重：技术 <b>55%</b> · 基本 5% · 情绪 15% · 资金 25%</div>
+        <div class="text-slate-700">重技术和资金，几乎不看基本面。<b>追强势股，靠 K 线和资金流向做判断</b>。适合短线波段。</div>
+      </div>
+      <div class="p-4 bg-slate-50 rounded-lg">
+        <div class="font-semibold mb-1">💎 价值型（中长线）</div>
+        <div class="text-xs text-slate-500 mb-2">权重：技术 15% · 基本 <b>55%</b> · 情绪 10% · 资金 20%</div>
+        <div class="text-slate-700">重估值和财务，<b>找便宜且赚钱的公司</b>。适合中长线持有，愿意等价值兑现。</div>
+      </div>
+      <div class="p-4 bg-slate-50 rounded-lg">
+        <div class="font-semibold mb-1">🌱 成长型</div>
+        <div class="text-xs text-slate-500 mb-2">权重：技术 25% · 基本 <b>40%</b> · 情绪 20% · 资金 15%</div>
+        <div class="text-slate-700">基本面为主但也看消息面情绪。<b>找业绩快速增长、有催化剂的股票</b>。</div>
+      </div>
+      <div class="p-4 bg-slate-50 rounded-lg">
+        <div class="font-semibold mb-1">💰 红利型（长线拿股息）</div>
+        <div class="text-xs text-slate-500 mb-2">权重：技术 10% · 基本 <b>60%</b> · 情绪 10% · 资金 20%</div>
+        <div class="text-slate-700">主要看基本面，<b>找稳定分红、财务健康的公司</b>。适合长期持有。</div>
+      </div>
+      <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+        <div class="font-semibold mb-1">🎛️ 自定义</div>
+        <div class="text-slate-700">在首页选"自定义"卡片，滑块自由调节四个维度的权重。<b>想只看技术就把技术调到 100 其他调 0</b>。</div>
+      </div>
+    </div>
+  </div>
+</div>

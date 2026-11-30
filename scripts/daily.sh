@@ -11,7 +11,7 @@
 #   ./scripts/daily.sh
 #
 # 建议 crontab 每交易日 15:30 后跑一次：
-#   30 15 * * 1-5 cd /home/gem/tonghuashunAI && ./scripts/daily.sh >> logs/daily.log 2>&1
+#   30 15 * * 1-5 cd /home/gem/StockQuantitativeAnalysis_CP && ./scripts/daily.sh >> logs/daily.log 2>&1
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

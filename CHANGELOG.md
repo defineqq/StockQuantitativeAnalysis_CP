@@ -214,7 +214,7 @@
 
 ### M0：仓库初始化 ✅
 
-- `defineqq/tonghuashunAI` GitHub 私有仓库
+- `defineqq/StockQuantitativeAnalysis_CP` GitHub 私有仓库
 - Python 3.9 + AkShare + backtrader + Qbot 依赖链
 5. **想继续做**：下一站是 **M3 本地模拟撮合**（每日盘前跑、假想账户跟 PnL），预计半天左右
 
@@ -307,7 +307,7 @@
 ### M0：初始化仓库 + 引入 Qbot 底座 ✅
 
 **做了什么**
-- 创建 GitHub 私有仓库 `defineqq/tonghuashunAI`
+- 创建 GitHub 私有仓库 `defineqq/StockQuantitativeAnalysis_CP`
 - 用 git submodule 引入 [Qbot](https://github.com/UFund-Me/Qbot)（1.8w⭐, MIT）到 `vendor/Qbot/`
 - 建目录骨架：`my_strategies/` `ai_analysis/` `configs/` `examples/` `scripts/` `data/` `logs/`
 - 写好 `.gitignore`（排除数据、日志、密钥、缓存）

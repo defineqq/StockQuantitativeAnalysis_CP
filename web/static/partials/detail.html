@@ -1,0 +1,21 @@
+  <!-- ============ 个股分析 ============ -->
+  <section id="tab-detail" class="tab-panel hidden space-y-6">
+    <div class="card p-6">
+      <h2 class="text-xl font-semibold mb-1">🎯 个股详细分析</h2>
+      <p class="text-sm text-slate-500 mb-4">输入股票代码或名称，看它在四个维度上的具体得分与解读。</p>
+      <div class="flex gap-2 items-end">
+        <div class="flex-1 relative">
+          <div class="label">股票代码 / 名称</div>
+          <input id="detail-search" type="text" placeholder="如 600519 或 贵州茅台" class="field" autocomplete="off">
+          <div id="detail-suggest" class="hidden absolute z-10 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-64 overflow-auto"></div>
+        </div>
+        <label class="flex items-center gap-2 text-sm text-slate-600">
+          <input id="detail-llm" type="checkbox" class="w-4 h-4"> AI 情绪
+        </label>
+        <button onclick="runDetail()" id="detail-btn" class="btn btn-primary">分析</button>
+      </div>
+      <div id="detail-status" class="text-sm text-slate-500 mt-3"></div>
+    </div>
+
+    <div id="detail-result" class="hidden"></div>
+  </section>

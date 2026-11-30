@@ -211,7 +211,7 @@ class QMTBroker(Broker):
             int(shares),
             xtconstant.FIX_PRICE,       # 限价单
             float(limit_price),
-            "tonghuashunAI",             # strategy_name
+            "StockQuantitativeAnalysis_CP",             # strategy_name
             reason or "auto",
         )
 

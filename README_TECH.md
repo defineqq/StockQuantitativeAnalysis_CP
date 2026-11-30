@@ -1,4 +1,4 @@
-# tonghuashunAI · 技术文档
+# StockQuantitativeAnalysis_CP · 技术文档
 
 > 面向想读代码、改代码、扩展功能的开发者。使用手册请看 [README.md](./README.md)。
 
@@ -77,7 +77,7 @@
 ## 二、目录结构
 
 ```
-tonghuashunAI/
+StockQuantitativeAnalysis_CP/
 ├── data_layer/           # 数据层（AkShare 封装 + 缓存）
 │   ├── cache.py          #   parquet 缓存装饰器 @cached
 │   ├── market.py         #   日线/分钟线/快照
@@ -127,8 +127,8 @@ tonghuashunAI/
 │
 ├── web/                  # Web 服务
 │   ├── server.py         #   FastAPI 入口
-│   ├── api/routes.py     #   25 个 REST endpoint
-│   └── static/           #   index.html + app.js
+│   ├── api/routes.py     #   54 个 REST endpoint
+│   └── static/           #   index.html 外壳 + partials/ + css/ + js/（前端源码）
 │
 ├── configs/              # YAML 配置
 ├── examples/             # 各功能演示脚本
@@ -453,10 +453,10 @@ app.add_middleware(CORSMiddleware, ...)
 app.include_router(routes.router, prefix="/api")
 app.mount("/static", StaticFiles(directory=STATIC_DIR))
 
-@app.get("/") → 返回 static/index.html
+@app.get("/") → 读取 static/index.html，展开其中的 <!-- @include --> 后返回
 ```
 
-**25 个 endpoint** 分类：
+**54 个 endpoint** 分类（节选）：
 - `/api/status` 系统状态
 - `/api/portfolio/*` 账户 CRUD
 - `/api/universe/{index}` 成分股
@@ -470,7 +470,17 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR))
 
 **Pydantic** 定义所有请求体（如 `ScoreRequest`, `BacktestRequest`），FastAPI 自动生成 OpenAPI 文档 `/docs`。
 
-### 前端 `static/index.html` + `static/app.js`
+### 前端 `static/`（无构建 SPA）
+
+**目录**：
+
+```
+static/
+├── index.html      # 外壳：<head>、导航、<main>、脚本加载顺序
+├── partials/       # 每个 tab 一段 HTML，服务端按 <!-- @include --> 展开
+├── css/app.css     # 全站样式（原内联 <style> 抽出）
+└── js/             # 10 个按功能拆分的经典脚本
+```
 
 **技术栈**：
 - Tailwind CSS（CDN） — 无需 npm 构建
@@ -480,11 +490,16 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR))
 **为什么不用 React/Vue**：
 1. 单页控制台，交互简单
 2. 目标用户是个人，希望零 npm 门槛
-3. 4000 行 JS 的 SPA 反而不好维护
+3. 拆成 10 个模块后，单文件从 2500+ 行降到 50–450 行，原生结构已经够维护
+
+**为什么是经典脚本而不是 ES module**：
+HTML 里有大量 `onclick="foo()"`，依赖全局作用域。经典脚本天然共享全局作用域，拆分时零改动；新加脚本只要在 `index.html` 里按依赖顺序追加 `<script src>` 即可。
+
+**HTML 片段拼装**：`server.py` 用正则展开 `<!-- @include partials/xxx.html -->`，零依赖，最多 5 层嵌套。
 
 **Tab 切换**：纯原生 `document.querySelectorAll` + `classList.toggle('hidden')`。
 
-**API 调用封装**：
+**API 调用封装**（`js/core.js`）：
 ```javascript
 const API = (path, opts = {}) =>
   fetch(`/api${path}`, { headers: {...}, ...opts })
@@ -507,7 +522,7 @@ const API = (path, opts = {}) =>
 - `/api/qbot/strategy/{name}` 返回源码
 - `/api/qbot/docs` + `/api/qbot/doc?path=` 列出/读文档 markdown
 
-**未来 M7 计划**：`vendor/Qbot/qbot/engine/trade/` 里有掘金和 vnpy 模拟盘通道，可以在这个基础上接真实模拟盘。
+**实盘通道（M9.5 已落地）**：`execution/qmt_broker.py` 通过 `xtquant` 对接 miniQMT（国金 / 华泰 / 东财等），只有 `kind=live` 的账户会启用；`vendor/Qbot/qbot/engine/trade/` 里的掘金 / vnpy 通道作为备选参考。
 
 **同步上游**：
 ```bash
@@ -585,7 +600,7 @@ def my_handler(param: str):
     return {"result": ...}
 ```
 
-FastAPI 会自动更新 `/docs`。前端在 `web/static/app.js` 里加对应的调用。
+FastAPI 会自动更新 `/docs`。前端在 `web/static/js/` 里对应模块加调用（账户相关放 `portfolio.js`，回测放 `backtest.js`）。
 
 ---
 
@@ -594,20 +609,32 @@ FastAPI 会自动更新 `/docs`。前端在 `web/static/app.js` 里加对应的�
 ### 单元测试布局
 
 ```
-data_layer/tests/    test_cache.py                 4 用例
-analysis/tests/      test_technical.py             3 用例
-ai_analysis/tests/   test_llm_client.py            4 用例
-paper_trade/tests/   test_broker.py                9 用例
-backtest/tests/      test_metrics.py               6 用例
-notify/tests/        test_dispatch.py              2 用例
-                                                  ────
-                                              总 28 用例
+data_layer/tests/    缓存 / 行情 / 基本面 / 资金流
+analysis/tests/      技术/基本/资金/综合评分
+ai_analysis/tests/   LLM 客户端 / agent 循环
+paper_trade/tests/   撮合 / 费用 / 风控
+backtest/tests/      指标 / 引擎 / 报告 / 任务
+strategies/tests/    条件构建器 / 策略注册表
+execution/tests/     实时 runner / broker
+notify/tests/        通知分发
+web/api/tests/       Web API
+                     ────
+        39 个测试文件 · 273 个 test 函数
 ```
 
 ### pytest 配置（`pytest.ini`）
 
 ```ini
-testpaths = data_layer/tests analysis/tests ai_analysis/tests paper_trade/tests backtest/tests notify/tests
+testpaths =
+    data_layer/tests
+    analysis/tests
+    ai_analysis/tests
+    paper_trade/tests
+    backtest/tests
+    notify/tests
+    strategies/tests
+    execution/tests
+    web/api/tests
 norecursedirs = vendor .git .venv data logs
 addopts = -v --tb=short
 ```

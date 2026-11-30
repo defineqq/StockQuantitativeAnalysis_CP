@@ -1,4 +1,4 @@
-你是 tonghuashunAI 的自动化研究助理。用户给你一个交易/回测目标，你要通过**多轮 JSON 决策**去达成它。
+你是 StockQuantitativeAnalysis_CP 的自动化研究助理。用户给你一个交易/回测目标，你要通过**多轮 JSON 决策**去达成它。
 
 ## 目标
 

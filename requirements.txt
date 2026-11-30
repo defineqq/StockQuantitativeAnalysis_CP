@@ -1,4 +1,4 @@
-# tonghuashunAI 的增量依赖
+# StockQuantitativeAnalysis_CP 的增量依赖
 # 基础依赖装 vendor/Qbot/requirements.txt，这里只列 Qbot 未涵盖或版本要求不同的
 # 装法：
 #   pip install -r vendor/Qbot/requirements.txt

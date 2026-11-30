@@ -1,0 +1,59 @@
+  <!-- ============ 设置 ============ -->
+  <section id="tab-settings" class="tab-panel hidden space-y-6">
+    <div class="card p-6">
+      <h2 class="text-xl font-semibold mb-1">⚙️ 设置</h2>
+      <p class="text-sm text-slate-500 mb-6">所有 API Key、通知、策略参数都在这里管理。</p>
+
+      <h3 class="font-semibold text-slate-800 mt-2 mb-3">🤖 AI 服务</h3>
+      <p class="text-xs text-slate-500 mb-3">配任一个即可启用 AI 情绪分析。<b>推荐 DeepSeek，便宜好用</b>。已设置的 Key 显示为脱敏 <code>abcd***wxyz</code>；留空表示不修改。</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><div class="label">Anthropic (Claude) Key</div><input data-env="ANTHROPIC_API_KEY" type="password" class="field" placeholder="sk-ant-..."></div>
+        <div><div class="label">DeepSeek Key</div><input data-env="DEEPSEEK_API_KEY" type="password" class="field" placeholder="sk-..."></div>
+        <div><div class="label">OpenAI Key</div><input data-env="OPENAI_API_KEY" type="password" class="field" placeholder="sk-..."></div>
+        <div><div class="label">优先使用哪个（可选）</div>
+          <select data-env="LLM_PROVIDER" class="field">
+            <option value="">自动（按 Key 存在优先级）</option>
+            <option value="claude">Claude</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </div>
+      </div>
+
+      <h3 class="font-semibold text-slate-800 mt-8 mb-3">🔔 通知渠道（可选）</h3>
+      <p class="text-xs text-slate-500 mb-3">配任一个即可启用推送。每日报告会自动发送。</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><div class="label">飞书 Webhook</div><input data-env="FEISHU_WEBHOOK" type="text" class="field" placeholder="https://open.feishu.cn/..."></div>
+        <div><div class="label">钉钉 Webhook</div><input data-env="DINGTALK_WEBHOOK" type="text" class="field" placeholder="https://oapi.dingtalk.com/..."></div>
+        <div><div class="label">企微 Webhook</div><input data-env="WECHAT_WEBHOOK" type="text" class="field" placeholder="https://qyapi.weixin.qq.com/..."></div>
+        <div><div class="label">钉钉加签 Secret（可选）</div><input data-env="DINGTALK_SECRET" type="password" class="field"></div>
+      </div>
+      <details class="mt-4">
+        <summary class="text-sm text-slate-500 cursor-pointer">SMTP 邮件设置（点击展开）</summary>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+          <div><div class="label">SMTP Host</div><input data-env="SMTP_HOST" type="text" class="field" placeholder="smtp.qq.com"></div>
+          <div><div class="label">SMTP Port</div><input data-env="SMTP_PORT" type="text" class="field" placeholder="465"></div>
+          <div><div class="label">发件邮箱</div><input data-env="SMTP_USER" type="text" class="field"></div>
+          <div><div class="label">SMTP 授权码</div><input data-env="SMTP_PASS" type="password" class="field"></div>
+          <div class="md:col-span-2"><div class="label">收件人（逗号分隔）</div><input data-env="SMTP_TO" type="text" class="field"></div>
+        </div>
+      </details>
+
+      <h3 class="font-semibold text-slate-800 mt-8 mb-3">📐 策略参数</h3>
+      <p class="text-xs text-slate-500 mb-3">这些参数控制"策略回测"和"模拟账户"里 swing_v1 的行为。改完点保存生效。</p>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div><div class="label">最多同时持有几只</div><input data-strategy="max_positions" type="number" class="field"></div>
+        <div><div class="label">单只最大仓位 %</div><input data-strategy="position_size_pct" type="number" step="1" class="field"></div>
+        <div><div class="label">止损 %</div><input data-strategy="stop_loss_pct" type="number" step="0.5" class="field"></div>
+        <div><div class="label">止盈 %</div><input data-strategy="take_profit_pct" type="number" step="0.5" class="field"></div>
+        <div><div class="label">最长持有天数</div><input data-strategy="max_hold_days" type="number" class="field"></div>
+      </div>
+
+      <div class="mt-8 flex items-center gap-3">
+        <button onclick="saveSettings()" id="save-settings-btn" class="btn btn-primary">保存设置</button>
+        <button onclick="loadSettings()" class="btn btn-ghost">重新加载</button>
+        <button onclick="testNotify()" class="btn btn-ghost">发送测试通知</button>
+        <span id="settings-status" class="text-sm text-slate-500"></span>
+      </div>
+    </div>
+  </section>

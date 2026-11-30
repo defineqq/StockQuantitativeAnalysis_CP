@@ -1,0 +1,123 @@
+  <!-- ============ 回测 ============ -->
+  <section id="tab-backtest" class="tab-panel hidden space-y-6">
+    <div class="card p-6">
+      <h2 class="text-xl font-semibold mb-1">📊 策略回测</h2>
+      <p class="text-sm text-slate-500 mb-4">用历史数据验证策略：假设从"开始日期"起，按选定风格持续跑，最终收益会是多少。</p>
+
+      <!-- 策略类型选择 -->
+      <div class="mb-4 flex gap-2">
+        <button class="bt-type active px-3 py-2 rounded-lg border-2 border-blue-500 bg-blue-50 text-blue-700 text-sm" data-type="score">📊 打分策略</button>
+        <button class="bt-type px-3 py-2 rounded-lg border-2 border-slate-200 text-slate-700 text-sm" data-type="technical">🧪 技术指标策略</button>
+      </div>
+
+      <!-- 打分策略说明 -->
+      <div id="bt-desc-score" class="p-4 bg-blue-50 border border-blue-100 rounded-lg mb-6">
+        <div class="font-semibold text-sm text-blue-900 mb-1">📋 打分策略（swing_v1 · 日级波段）</div>
+        <div class="text-xs text-blue-800 leading-relaxed">
+          每天用<b>四维打分</b>（技术/基本/情绪/资金）从股票池选综合分 ≥ 分数下限的前 5 只买入。<br>
+          单只 18% 仓位；亏 5% 止损 / 赚 15% 止盈减半 / 持有满 10 天到期强平。<br>
+          成本：万三佣金 + 千一印花税 + 千一滑点。
+        </div>
+      </div>
+
+      <!-- 技术策略说明 -->
+      <div id="bt-desc-technical" class="hidden p-4 bg-emerald-50 border border-emerald-100 rounded-lg mb-6">
+        <div class="font-semibold text-sm text-emerald-900 mb-1">📋 技术指标策略</div>
+        <div class="text-xs text-emerald-800 leading-relaxed">
+          每天对股票池中的每一只跑<b>选中的技术策略</b>（如 MA 金叉、MACD 金叉、布林带等）。当策略给出"买"信号且没持仓时买入，"卖"信号时清仓。<br>
+          <b>不同于打分策略：</b>技术策略只对单只股票的价格走势判断，不做四维评分和排名。
+        </div>
+      </div>
+
+      <!-- 打分策略参数 -->
+      <div id="bt-params-score" class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
+        <div class="md:col-span-3">
+          <div class="label flex items-center gap-1">
+            选股风格
+            <a href="#" onclick="showPresetHelp(event)" class="text-xs text-blue-500 ml-auto hover:underline">各风格权重说明</a>
+          </div>
+          <select id="bt-preset" class="field">
+            <option value="balanced">⚖️ 均衡 · 四维等权</option>
+            <option value="momentum">🚀 动量 · 追强势股</option>
+            <option value="value">💎 价值 · 低估值</option>
+            <option value="growth">🌱 成长 · 业绩爆发</option>
+            <option value="dividend">💰 红利 · 稳定分红</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 技术策略参数 -->
+      <div id="bt-params-technical" class="hidden mb-3">
+        <div class="label">选择技术策略</div>
+        <select id="bt-strategy-id" class="field mb-3" onchange="onBacktestStrategyChange()">
+          <option value="">— 加载中 —</option>
+        </select>
+        <div id="bt-strategy-params" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+        <div id="bt-strategy-desc" class="mt-2 text-xs text-slate-500"></div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
+        <div><div class="label">开始日期</div><input id="bt-start" type="date" class="field"></div>
+        <div><div class="label">结束日期</div><input id="bt-end" type="date" class="field"></div>
+        <div>
+          <div class="label flex items-center gap-1">
+            股票池
+          </div>
+          <select id="bt-pool" class="field">
+            <option value="000300">沪深 300</option>
+            <option value="000905">中证 500</option>
+          </select>
+        </div>
+        <div>
+          <div class="label flex items-center gap-1">
+            池大小
+            <span class="info relative">
+              <span class="text-slate-400">ⓘ</span>
+              <span class="tip">从池子取前 N 只。20 只跑半年约 30s，300 只跑一年可能十几分钟。</span>
+            </span>
+          </div>
+          <input id="bt-limit" type="number" value="20" class="field">
+        </div>
+        <div id="bt-min-score-wrap">
+          <div class="label flex items-center gap-1">
+            综合分下限
+            <span class="info relative">
+              <span class="text-slate-400">ⓘ</span>
+              <span class="tip">
+                <b>只对打分策略生效。</b><br>
+                综合分 = 技术面×w₁ + 基本面×w₂ + 情绪面×w₃ + 资金面×w₃，四个维度各按<b>上面选的选股风格</b>加权求和（0-100）。<br>
+                设 65 表示只买综合分 ≥ 65 的股票，达不到不买。设 0 就是每天都买 Top 5。
+              </span>
+            </span>
+          </div>
+          <input id="bt-min-score" type="number" value="65" min="0" max="100" class="field">
+          <div class="text-[11px] text-slate-400 mt-1">分数来自每日四维打分，权重跟随「选股风格」</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 mt-2">
+        <button onclick="runBacktest()" id="bt-btn" class="btn btn-primary">开始回测</button>
+        <button id="bt-stop-btn" onclick="stopBacktest()" class="btn btn-ghost text-red-600 hidden">⏹ 停止</button>
+      </div>
+      <div id="bt-status" class="text-sm text-slate-500 mt-3"></div>
+      <div id="bt-progress" class="hidden mt-2">
+        <div class="h-2 bg-slate-100 rounded overflow-hidden">
+          <div id="bt-progress-bar" class="h-full bg-blue-500 transition-all" style="width:0"></div>
+        </div>
+        <div id="bt-progress-text" class="text-xs text-slate-500 mt-1"></div>
+      </div>
+
+      <div id="bt-result" class="hidden mt-6">
+        <div id="bt-meta" class="text-sm text-slate-600 mb-3"></div>
+        <div id="bt-metrics" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div>
+        <canvas id="bt-chart" height="120"></canvas>
+        <div id="bt-trades" class="mt-6"></div>
+      </div>
+
+      <!-- 历史回测任务 -->
+      <details class="mt-6 border-t border-slate-100 pt-3">
+        <summary class="cursor-pointer text-sm text-slate-500 hover:text-slate-700">📜 历史回测任务（点击展开）</summary>
+        <div id="bt-history-list" class="mt-3 space-y-2"></div>
+      </details>
+    </div>
+  </section>

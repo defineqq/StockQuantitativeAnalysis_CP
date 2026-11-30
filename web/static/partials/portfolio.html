@@ -1,0 +1,267 @@
+  <!-- ============ 账户 ============ -->
+  <section id="tab-portfolio" class="tab-panel hidden space-y-6">
+    <div class="card p-6">
+      <div class="flex items-center gap-2 mb-1">
+        <h2 class="text-xl font-semibold">💼 模拟账户</h2>
+        <span id="live-status-badge" class="ml-2 text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 hidden">未启动</span>
+      </div>
+      <p class="text-sm text-slate-500 mb-4">
+        一个账户 = 现金 + 持仓 + 委托 + 可选的<b>实时引擎</b>。
+        引擎开启后每 <span id="live-tick-display">15</span>s 拉快照撮合，只在交易时段（9:30-11:30 / 13:00-15:00）真实下单。刷新页面不丢。
+      </p>
+
+      <!-- 已有账户：模拟 vs 实盘 并列展示 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <!-- 模拟账户区 -->
+        <div class="border-2 border-emerald-100 bg-emerald-50/30 rounded-lg p-3">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-semibold text-emerald-800">🧪 模拟账户</div>
+            <button onclick="loadAccountList()" class="text-xs text-slate-400 hover:text-slate-700">🔄</button>
+          </div>
+          <div id="acct-list-paper" class="grid grid-cols-1 gap-2 mb-2 min-h-[40px]"></div>
+        </div>
+        <!-- 实盘账户区 -->
+        <div class="border-2 border-red-100 bg-red-50/30 rounded-lg p-3">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-semibold text-red-800">💰 实盘账户（QMT）</div>
+            <button onclick="loadAccountList()" class="text-xs text-slate-400 hover:text-slate-700">🔄</button>
+          </div>
+          <div id="acct-list-live" class="grid grid-cols-1 gap-2 mb-2 min-h-[40px]"></div>
+        </div>
+      </div>
+
+      <!-- 新建 & 当前账户操作 -->
+      <div class="border-t border-slate-100 pt-4 mb-4">
+        <div class="flex gap-2 items-end flex-wrap">
+          <div>
+            <div class="label">账户名（新建/切换）</div>
+            <input id="acct-name" type="text" placeholder="my_account" class="field w-40">
+          </div>
+          <div>
+            <div class="label">初始资金 ¥</div>
+            <input id="acct-cash" type="number" value="100000" class="field w-32">
+          </div>
+          <button onclick="newAccount('paper')" class="btn btn-primary">🧪 新建模拟账户</button>
+          <button onclick="newAccount('live')" class="btn text-white" style="background:#dc2626">💰 新建实盘账户</button>
+          <button onclick="loadAccount()" class="btn btn-ghost">查看账户</button>
+          <button onclick="runPaper()" id="paper-btn" class="btn btn-ghost hidden">日频跑一次</button>
+          <button onclick="deleteAccount()" class="btn btn-ghost text-red-600 ml-auto">🗑 删除当前账户</button>
+        </div>
+      </div>
+
+      <!-- 实时引擎控制 -->
+      <details id="live-engine-panel" class="border border-emerald-100 rounded-lg bg-emerald-50/30 p-4 mb-4">
+        <summary class="cursor-pointer text-sm font-semibold text-emerald-900">
+          ⚡ 实时引擎（每个账户独立引擎，可随时启动/停止/换策略）
+        </summary>
+
+        <!-- 当前账户类型指示（由账户 kind 决定，不给单独 radio 选） -->
+        <div id="live-mode-indicator" class="mt-3 text-sm text-slate-500">
+          请先在上方选一个账户；引擎类型由账户类型（🧪 模拟 / 💰 实盘）自动决定。
+        </div>
+
+        <!-- 实盘专属：QMT 配置 + 风险提示（选中实盘账户后自动展开） -->
+        <div id="live-qmt-panel" class="hidden mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div class="text-sm font-semibold text-red-800 mb-2">
+            ⚠️ 实盘模式 · 所有委托将真实发往券商柜台
+          </div>
+
+          <details class="mb-3 text-xs text-red-800">
+            <summary class="cursor-pointer font-semibold">📖 关于"选券商"和"密码"（点击展开）</summary>
+            <div class="mt-2 pl-3 leading-relaxed">
+              <p><b>不需要在这里选券商，也不需要输入密码。</b></p>
+              <p>QMT 是券商发给你的桌面客户端。你选券商就是"去哪家开 QMT 账户"这件业务上的决定：</p>
+              <ul class="list-disc list-inside mt-1">
+                <li>国金 / 华泰 / 东财 / 银河 / 中信 等券商都支持 QMT</li>
+                <li>你在选好的券商开量化权限，他们会发一份带自家品牌的 miniQMT.exe</li>
+              </ul>
+              <p class="mt-2"><b>密码在哪儿输？</b>在你启动 miniQMT.exe 桌面客户端时输入交易密码，登录成功后 QMT 客户端会在后台一直挂着。</p>
+              <p class="mt-2"><b>本项目做什么？</b>通过 xtquant SDK 连接到你本机已登录的 miniQMT 客户端。所以只需要下面两个字段：</p>
+              <ul class="list-disc list-inside mt-1">
+                <li><b>QMT 资金账号</b>：你的证券账户号（券商在开户时给你的号，不是密码）</li>
+                <li><b>userdata_mini 路径</b>：miniQMT.exe 安装目录下那个叫 <code>userdata_mini</code> 的文件夹</li>
+              </ul>
+            </div>
+          </details>
+
+          <div class="text-xs text-red-700 leading-relaxed mb-3">
+            前置条件：<br>
+            1) 已在券商开通量化交易权限（一般要求账户 ≥ 50 万）<br>
+            2) miniQMT.exe 桌面客户端已在同一台电脑上启动并登录（这一步用你的交易密码）<br>
+            3) <code>pip install xtquant</code>（一般随 miniQMT 客户端已附带）<br>
+            <b>强烈建议先跑券商仿真账户 1 个月，确认无异常再上真钱。</b>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <div class="label text-xs">
+                QMT 资金账号
+                <span class="text-[10px] text-slate-400 font-normal">证券账号，不是密码</span>
+              </div>
+              <input id="live-qmt-account" type="text" placeholder="如 88888888（券商开户时给的号）" class="field text-sm">
+            </div>
+            <div>
+              <div class="label text-xs">
+                userdata_mini 路径
+                <span class="text-[10px] text-slate-400 font-normal">miniQMT 安装目录下的子目录</span>
+              </div>
+              <input id="live-qmt-userdata" type="text" placeholder="如 C:/gj_qmt/userdata_mini" class="field text-sm">
+            </div>
+          </div>
+          <div id="live-qmt-status" class="mt-2 text-xs text-red-600"></div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+          <div>
+            <div class="label">tick 间隔（秒）</div>
+            <input id="live-tick" type="number" value="15" min="5" max="120" class="field">
+          </div>
+          <div>
+            <div class="label">策略（可选）</div>
+            <select id="live-strategy" class="field">
+              <option value="">— 只手动下单 —</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <div class="label">
+              股票池（逗号分隔）
+              <span class="text-[11px] text-slate-400 font-normal">留空 = 全 A 成交额 Top 200 活跃股</span>
+            </div>
+            <input id="live-symbols" type="text" placeholder="留空即用全 A Top200；或填如 600519,000858,300750" class="field">
+          </div>
+        </div>
+        <div class="flex gap-2 items-center flex-wrap mt-3">
+          <button onclick="startLive()" id="live-start-btn" class="btn btn-primary">▶ 启动引擎</button>
+          <button onclick="updateLive()" id="live-update-btn" class="btn btn-ghost hidden">🔄 应用新策略（不停引擎）</button>
+          <button onclick="stopLive()" id="live-stop-btn" class="btn btn-ghost text-red-600 hidden">⏹ 停止引擎</button>
+          <button onclick="openLiveOrderModal()" class="btn btn-ghost">📝 手动下单</button>
+          <span id="live-status-msg" class="text-sm text-slate-500 ml-2"></span>
+        </div>
+      </details>
+
+      <!-- 当前账户展示 -->
+      <div id="acct-view" class="text-sm text-slate-500">先在上方选一个账户或新建一个...</div>
+      <div id="live-view" class="mt-4"></div>
+    </div>
+
+    <!-- 手动下单弹窗 -->
+    <div id="live-order-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div class="bg-white rounded-xl w-full max-w-md p-6 shadow-2xl">
+        <h3 class="text-lg font-semibold mb-4">📝 实时模拟盘 · 手动委托</h3>
+        <div class="space-y-3">
+          <div>
+            <div class="label">股票代码</div>
+            <input id="lo-symbol" type="text" placeholder="600519" class="field">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="label">方向</div>
+              <select id="lo-side" class="field">
+                <option value="buy">买入 buy</option>
+                <option value="sell">卖出 sell</option>
+              </select>
+            </div>
+            <div>
+              <div class="label">股数（100 的倍数）</div>
+              <input id="lo-shares" type="number" value="100" step="100" class="field">
+            </div>
+          </div>
+          <div>
+            <div class="label">限价（元）</div>
+            <input id="lo-price" type="number" step="0.01" class="field">
+          </div>
+          <div>
+            <div class="label">备注</div>
+            <input id="lo-reason" type="text" value="手动下单" class="field">
+          </div>
+        </div>
+        <div class="mt-5 flex justify-end gap-2">
+          <button onclick="closeLiveOrderModal()" class="btn btn-ghost">取消</button>
+          <button onclick="submitLiveOrder()" class="btn btn-primary">提交委托</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI 行动对话框 -->
+    <div class="card p-6 border-2 border-purple-100">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-2xl">🤖</span>
+        <h2 class="text-xl font-semibold">AI 行动 · 自主研究员</h2>
+        <span id="agent-provider-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">检测中…</span>
+      </div>
+      <p class="text-sm text-slate-500 mb-4">
+        给 AI 一个目标，它自己去列策略、跑回测、调参数、创建新策略，直到达成目标或用完预算。
+        每一轮的决策 + 结果都会实时显示在下面。
+      </p>
+      <div class="p-3 bg-purple-50 border border-purple-100 rounded text-xs text-purple-800 mb-3 leading-relaxed">
+        例子：
+        <div class="italic mt-1">"回测最近半年，帮我找一个累计收益超过 30% 的策略"</div>
+        <div class="italic">"试试各种技术策略在中证 500 上的表现，挑最好的"</div>
+        <div class="italic">"帮我创建一个 MACD+RSI 组合，回测 2024 上半年"</div>
+      </div>
+      <textarea id="agent-goal" rows="3" class="field text-sm mb-3"
+        placeholder="用中文告诉 AI 你要什么。它会自主决策接下来做什么，你只用等结果。"></textarea>
+
+      <!-- 引用旧任务作为经验 -->
+      <div class="mb-3">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-sm text-slate-600">📚 引用之前的研究（可选）</span>
+          <span class="text-xs text-slate-400">用逗号分隔多个 ID；AI 会读取它们的结论和已跑回测，不做重复劳动</span>
+        </div>
+        <div class="flex gap-2 items-center">
+          <input id="agent-refs" type="text" class="field text-sm flex-1 font-mono"
+            placeholder="如 2bee942e19c7, b0f97e5f68b7">
+          <button onclick="pickRefsFromHistory()" type="button"
+            class="text-xs px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 whitespace-nowrap">📋 从历史选</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 mb-3">
+        <label class="text-sm text-slate-600">
+          最多轮数：
+          <input id="agent-max-iter" type="number" value="8" min="2" max="30" class="field inline-block w-20 py-1 text-sm">
+          <span class="text-xs text-slate-400">（每轮含 1 次 LLM + 可能 1 次回测，约 30s–2min）</span>
+        </label>
+        <button onclick="startAgent()" id="agent-start-btn" class="btn btn-primary ml-auto">
+          <span id="agent-start-btn-text">🚀 启动 AI 研究</span>
+        </button>
+      </div>
+      <div id="agent-status" class="text-sm text-slate-500 mb-3"></div>
+      <div id="agent-panel" class="hidden">
+        <div class="text-xs text-slate-500 mb-2 flex items-center gap-2 flex-wrap">
+          <span>任务 ID: <span id="agent-task-id" class="font-mono"></span></span>
+          <span>·</span>
+          <span>已用轮数: <span id="agent-step-count">0</span></span>
+          <span id="agent-status-pill" class="ml-2"></span>
+          <span id="agent-refs-pill" class="hidden text-[11px] px-2 py-0.5 rounded bg-purple-100 text-purple-700 cursor-help"></span>
+          <button onclick="refreshAgent()" class="ml-auto text-xs px-2 py-1 bg-slate-100 rounded hover:bg-slate-200">🔄 刷新</button>
+          <button onclick="viewAgentMarkdown()" class="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200">📄 复盘报告</button>
+          <button id="agent-stop-btn" onclick="stopAgent()" class="text-xs px-2 py-1 bg-red-100 text-red-700 rounded hover:bg-red-200 hidden">⏹ 停止任务</button>
+        </div>
+        <div id="agent-log" class="space-y-2 max-h-96 overflow-auto"></div>
+        <div id="agent-final" class="hidden mt-4 p-4 bg-emerald-50 border border-emerald-200 rounded"></div>
+      </div>
+
+      <!-- Markdown 复盘报告弹窗 -->
+      <div id="agent-md-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div class="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl">
+          <div class="flex items-center justify-between px-5 py-3 border-b border-slate-200">
+            <div>
+              <div class="text-lg font-semibold">📄 AI 研究报告</div>
+              <div class="text-xs text-slate-500">实时更新，任务运行中或结束后都可查看</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <a id="agent-md-download" class="text-sm text-blue-600 hover:underline" download>⬇ 下载 .md</a>
+              <button onclick="closeAgentMarkdown()" class="text-slate-400 hover:text-slate-700 text-xl">✕</button>
+            </div>
+          </div>
+          <div id="agent-md-content" class="prose max-w-none p-6 overflow-auto flex-1"></div>
+        </div>
+      </div>
+
+      <!-- 历史 AI 任务 -->
+      <details class="mt-4 border-t border-slate-100 pt-3">
+        <summary class="cursor-pointer text-sm text-slate-500 hover:text-slate-700">📜 历史 AI 任务（点击展开）</summary>
+        <div id="agent-history-list" class="mt-3 space-y-2"></div>
+      </details>
+    </div>
+  </section>
