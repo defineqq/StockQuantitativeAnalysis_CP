@@ -30,6 +30,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     if (btn.dataset.tab === 'settings') loadSettings();
     if (btn.dataset.tab === 'strategies') loadStrategiesLab();
     if (btn.dataset.tab === 'backtest') { loadBacktestStrategies(); loadBacktestHistory(); }
+    if (btn.dataset.tab === 'data') { refreshPanelStatus(); loadScripts(); }
     if (btn.dataset.tab === 'portfolio') {
       loadAgentHistory();
       autoResumeRunningAgent();
@@ -39,6 +40,23 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     }
   });
 });
+
+// -------- URL 直达页签：/#backtest 或 /#backtest/<task_id> --------
+// 方便收藏、分享、以及自动截图；不带 hash 时行为完全不变。
+function gotoHashTab() {
+  const raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+  if (!raw) return;
+  const [tabName, extra] = raw.split('/');
+  const btn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+  if (!btn) return;
+  btn.click();
+  if (tabName === 'backtest' && extra && window.attachBacktestTask) {
+    // 等策略列表等初始化完成再挂任务
+    setTimeout(() => window.attachBacktestTask(extra, ''), 600);
+  }
+}
+window.addEventListener('hashchange', gotoHashTab);
+setTimeout(gotoHashTab, 150);
 
 // Lab sub-tabs
 document.querySelectorAll('.lab-subtab').forEach(btn => {

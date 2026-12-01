@@ -29,6 +29,8 @@ async function runBacktest() {
       size_direction: document.getElementById('cs-size').value,
       cage_mode: document.getElementById('cs-cage').value,
       skip_april: document.getElementById('cs-april').value === 'true',
+      market_timing_ma: parseInt(document.getElementById('cs-timing-ma').value) || 0,
+      market_timing_index: document.getElementById('cs-timing-index').value,
     };
   } else if (window.btStrategyType === 'technical') {
     const id = document.getElementById('bt-strategy-id').value;
@@ -226,30 +228,58 @@ function renderBacktestResult(r) {
 let _panelPollTimer = null;
 
 window.refreshPanelStatus = async function () {
-  const el = document.getElementById('cs-data-status');
-  if (!el) return;
+  const els = document.querySelectorAll('.data-panel-status');
+  if (!els.length) return;
   try {
     const r = await API('/panel/status');
-    const d = r.data, s = r.sync;
+    const d = r.data, s = r.sync, b = r.build || {};
     const range = d.date_range ? `${d.date_range[0]} ~ ${d.date_range[1]}` : '无';
     let html = `
       <span>📦 本地数据：<b>${d.stocks_synced}</b> 只股票日线 · 区间 <b>${range}</b> · 财报文件 <b>${d.fundamental_files}</b> 个</span>`;
+    html += d.wide_built_at
+      ? `<span class="text-slate-400">宽表：${d.wide_built_at}</span>`
+      : `<span class="text-amber-700">宽表未构建</span>`;
     if (s.running) {
       const pct = s.total ? Math.round(s.done / s.total * 100) : 0;
       html += `<span class="text-blue-600"><span class="spinner"></span> 同步中（${s.stage} ${s.done}/${s.total || '?'}，${pct}%）</span>`;
+      html += `<button onclick="stopPanelSync()" class="ml-auto btn btn-ghost text-xs py-1">⏹ 停止同步</button>`;
+      if (!_panelPollTimer) _panelPollTimer = setInterval(window.refreshPanelStatus, 3000);
+    } else if (b.running) {
+      html += `<span class="text-blue-600"><span class="spinner"></span> ${b.message || '重建宽表…'}</span>`;
       if (!_panelPollTimer) _panelPollTimer = setInterval(window.refreshPanelStatus, 3000);
     } else {
       if (_panelPollTimer) { clearInterval(_panelPollTimer); _panelPollTimer = null; }
       if (s.message) html += `<span class="text-slate-500">${s.message}</span>`;
-      html += `<button onclick="startPanelSync()" class="ml-auto btn btn-ghost text-xs py-1">🔄 同步/更新数据</button>`;
+      if (b.message) html += `<span class="text-slate-500">宽表：${b.message}</span>`;
+      html += `<span class="ml-auto flex gap-2">
+        <button onclick="startPanelSync()" class="btn btn-ghost text-xs py-1">🔄 同步/更新数据</button>
+        <button onclick="buildPanelWide()" class="btn btn-ghost text-xs py-1">🧱 构建/重建宽表</button>
+      </span>`;
+    }
+    if (!s.running && !b.running && d.stocks_synced < 3000) {
+      html += `<div class="w-full text-amber-700">⚠️ 只同步了 ${d.stocks_synced} 只股票（全 A 约 4800 只），当前回测结果会有偏，建议点「同步/更新数据」补齐。</div>`;
     }
     if (!d.wide_built_at && !s.running) {
       html += `<div class="w-full text-amber-700">首次使用需要先同步全市场数据（日线 + 财报，约 20–30 分钟，之后每天增量 1–2 分钟）。</div>`;
     }
-    el.innerHTML = html;
+    els.forEach(node => { node.innerHTML = html; });
   } catch (e) {
-    el.innerHTML = `<span class="text-red-500">数据状态获取失败：${e.message}</span>`;
+    els.forEach(node => { node.innerHTML = `<span class="text-red-500">数据状态获取失败：${e.message}</span>`; });
   }
+};
+
+window.stopPanelSync = async function () {
+  try {
+    await API('/panel/sync/stop', { method: 'POST' });
+  } catch (e) { alert('停止失败: ' + e.message); }
+  window.refreshPanelStatus();
+};
+
+window.buildPanelWide = async function () {
+  try {
+    await API('/panel/build', { method: 'POST' });
+  } catch (e) { alert('启动宽表构建失败: ' + e.message); }
+  window.refreshPanelStatus();
 };
 
 window.startPanelSync = async function () {

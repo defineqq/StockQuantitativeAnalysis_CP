@@ -4,11 +4,21 @@
       <h2 class="text-xl font-semibold mb-1">📊 策略回测</h2>
       <p class="text-sm text-slate-500 mb-4">用历史数据验证策略：假设从"开始日期"起，按选定风格持续跑，最终收益会是多少。</p>
 
-      <!-- 策略类型选择 -->
-      <div class="mb-4 flex gap-2">
-        <button class="bt-type active px-3 py-2 rounded-lg border-2 border-blue-500 bg-blue-50 text-blue-700 text-sm" data-type="score">📊 打分策略</button>
-        <button class="bt-type px-3 py-2 rounded-lg border-2 border-slate-200 text-slate-700 text-sm" data-type="technical">🧪 技术指标策略</button>
-        <button class="bt-type px-3 py-2 rounded-lg border-2 border-slate-200 text-slate-700 text-sm" data-type="cross_section">🧮 因子选股（全 A）</button>
+      <!-- 策略选择（在选要给哪个策略做历史验证，不是“模式”） -->
+      <div class="label">1. 选择要回测的策略</div>
+      <div class="mb-5 grid md:grid-cols-3 gap-3">
+        <button class="bt-type active text-left px-3 py-3 rounded-lg border-2 border-blue-500 bg-blue-50" data-type="score">
+          <div class="font-medium text-sm text-slate-800">📊 每日四维打分</div>
+          <div class="text-[11px] text-slate-500 mt-1 leading-relaxed">沪深 300/500 池内按技术 + 基本 + 情绪 + 资金打分，日频调仓</div>
+        </button>
+        <button class="bt-type text-left px-3 py-3 rounded-lg border-2 border-slate-200 bg-white" data-type="technical">
+          <div class="font-medium text-sm text-slate-800">🧪 技术指标策略</div>
+          <div class="text-[11px] text-slate-500 mt-1 leading-relaxed">预置 / 条件构建 / Python 自定义规则，日线级别择时</div>
+        </button>
+        <button class="bt-type text-left px-3 py-3 rounded-lg border-2 border-slate-200 bg-white" data-type="cross_section">
+          <div class="font-medium text-sm text-slate-800">🧮 小市值 AI 因子 · 全 A</div>
+          <div class="text-[11px] text-slate-500 mt-1 leading-relaxed">全 A 横截面打分，周频调仓，依赖本地面板数据</div>
+        </button>
       </div>
 
       <!-- 因子选股说明 -->
@@ -70,7 +80,7 @@
 
       <!-- 因子选股参数 + 数据同步 -->
       <div id="bt-params-cross_section" class="hidden mb-3">
-        <div id="cs-data-status" class="p-3 mb-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600 flex flex-wrap items-center gap-3">
+        <div id="cs-data-status" class="data-panel-status p-3 mb-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600 flex flex-wrap items-center gap-3">
           <span>正在检查本地数据…</span>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -94,9 +104,27 @@
             <div class="label">4 月空仓</div>
             <select id="cs-april" class="field"><option value="true">是</option><option value="false">否</option></select>
           </div>
+          <div>
+            <div class="label">指数均线择时</div>
+            <select id="cs-timing-ma" class="field">
+              <option value="0">关闭（原版行为）</option>
+              <option value="20">跌破 20 日均线空仓</option>
+              <option value="60">跌破 60 日均线空仓</option>
+              <option value="120">跌破 120 日均线空仓</option>
+            </select>
+          </div>
+          <div>
+            <div class="label">择时参考指数</div>
+            <select id="cs-timing-index" class="field">
+              <option value="399303">国证2000（小盘）</option>
+              <option value="000905">中证500</option>
+              <option value="000300">沪深300</option>
+            </select>
+          </div>
         </div>
         <div class="text-[11px] text-slate-400 mt-2">
-          原版有个 bug：「沪深300 vs 中证2000 决定选大/小市值」的代码永远执行不到，实际一直选小市值。这里默认保持原版行为，选「自动」即为原作者本意。
+          原版有个 bug：「沪深300 vs 中证2000 决定选大/小市值」的代码永远执行不到，实际一直选小市值。这里默认保持原版行为，选「自动」即为原作者本意。<br>
+          小市值策略对风格切换极敏感，开启「指数均线择时」后，参考指数收盘跌破均线就清仓，站回均线上方才恢复——这是压最大回撤最有效的一条。
         </div>
       </div>
 

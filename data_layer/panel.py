@@ -373,7 +373,8 @@ def sync_daily(start: str, end: str, codes: Iterable[str] | None = None,
                     progress(rep.done, rep.total)
                 if should_stop and should_stop():
                     break
-    if build:
+    stopped = bool(should_stop and should_stop())
+    if build and not stopped:
         build_wide()
     return rep
 
@@ -396,10 +397,21 @@ def build_wide() -> dict[str, int]:
     if not frames:
         return {}
     long = pd.concat(frames, ignore_index=True)
+    # volume 单位不统一：不同数据源有的给「股」，有的给「手」（1 手 = 100 股）。
+    # 用 amount/close 估出成交股数，与 volume 相比得出每只股票的换算系数：
+    #   比值 ≈ 1   → volume 已经是股
+    #   比值 ≈ 100 → volume 是手，需要 ×100
+    # 不修正的话流通市值会小 100 倍，「按流通市值排序」就变成随机排序。
+    with np.errstate(divide="ignore", invalid="ignore"):
+        long["_px_ratio"] = (long["amount"] / long["close"]) / long["volume"]
+    _med = long.groupby("code")["_px_ratio"].median()
+    _lot = pd.Series(np.where(_med > 20, 100.0, 1.0), index=_med.index)
+    long["_lot"] = long["code"].map(_lot).fillna(1.0).astype("float64")
     with np.errstate(divide="ignore", invalid="ignore"):
         long["float_mcap"] = np.where(long["turn"] > 0,
-                                      long["close"] * long["volume"] / (long["turn"] / 100.0),
+                                      long["close"] * long["volume"] * long["_lot"] / (long["turn"] / 100.0),
                                       np.nan)
+    long = long.drop(columns=["_px_ratio", "_lot"])
     out = {}
     for field in WIDE_FIELDS:
         w = long.pivot_table(index="date", columns="code", values=field, aggfunc="last")
@@ -494,12 +506,16 @@ def _fetch_fund_report(table: str, report_date: str) -> pd.DataFrame:
 
 
 def sync_fundamentals(start_year: int, end: date | None = None,
-                      progress: Callable[[int, int], None] | None = None) -> SyncReport:
+                      progress: Callable[[int, int], None] | None = None,
+                      should_stop: Callable[[], bool] | None = None) -> SyncReport:
     """拉 start_year 起的全部季度财报。已完结的报告期（距今超过 1 年）落盘后不再重拉。"""
     dates = report_dates_between(start_year, end)
     jobs = [(t, d) for d in dates for t in FUND_TABLES]
     rep = SyncReport(total=len(jobs))
     for t, d in jobs:
+        if should_stop and should_stop():
+            rep.errors.append("已手动停止")
+            break
         path = _fund_dir() / f"{t}_{d.replace('-', '')}.parquet"
         stale = (not path.exists()) or (
             pd.Timestamp(d) > pd.Timestamp.today() - pd.Timedelta(days=400)

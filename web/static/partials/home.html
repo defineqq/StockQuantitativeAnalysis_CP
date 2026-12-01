@@ -21,10 +21,17 @@
 
     <div class="card p-6">
       <div class="flex items-start justify-between mb-1">
-        <h2 class="text-xl font-semibold">🔍 智能选股</h2>
-        <span class="text-xs text-slate-400">从股票池里按你的偏好挑最有潜力的</span>
+        <h2 class="text-xl font-semibold">🧭 今日信号 · 每日四维打分</h2>
+        <span class="text-xs text-slate-400">策略运行在今天的输出</span>
       </div>
-      <p class="text-sm text-slate-500 mb-6">选一个"选股风格"，一键从沪深 300/500 里筛出综合评分最高的股票。全程无需手动填参数。</p>
+      <p class="text-sm text-slate-500 mb-2">
+        选一个"选股风格"，一键从沪深 300/500 里筛出综合评分最高的股票。这里是策略<b>今天</b>给出的选股结果。
+      </p>
+      <p class="text-xs text-slate-400 mb-6">
+        策略：<b>每日四维打分</b>（技术 / 基本 / 情绪 / 资金加权）·
+        <a href="#" onclick="document.querySelector('[data-tab=backtest]').click();return false;"
+           class="text-blue-500 hover:underline">看它的历史回测 →</a>
+      </p>
 
       <!-- 风格卡片 -->
       <div class="label flex items-center justify-between">

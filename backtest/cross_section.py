@@ -141,6 +141,18 @@ def run(strategy_id: str = "small_cap_ai_factor",
     idx_small = panel.load_index("399303")
     bench = panel.load_index(benchmark)
 
+    # 指数均线择时：小盘指数跌破 N 日均线 → 空仓。0 表示关闭（原版行为）。
+    timing_n = int(p.get("market_timing_ma", 0) or 0)
+    risk_off_series = None
+    if timing_n > 0:
+        ref_idx = panel.load_index(str(p.get("market_timing_index", "399303")))
+        if ref_idx.empty:
+            log(f"⚠️ 择时参考指数 {p.get('market_timing_index')} 缺失，择时未生效")
+        else:
+            ma = ref_idx.rolling(timing_n, min_periods=timing_n).mean()
+            risk_off_series = (ref_idx < ma).reindex(dates, method="ffill").fillna(False).astype(bool)
+            log(f"择时开启：{p.get('market_timing_index')} 跌破 {timing_n} 日均线即空仓")
+
     port = pfolio.Portfolio.new(account_id="backtest_cs", initial_cash=initial_cash)
     codes_all = list(w["close"].columns)
     yesterday_hl: list[str] = []
@@ -163,15 +175,17 @@ def run(strategy_id: str = "small_cap_ai_factor",
             _apply_corporate_actions(port, w["close"].loc[prev], pc)
 
         in_april = d.month == 4 and bool(p.get("skip_april", True))
+        risk_off = bool(risk_off_series.loc[d]) if risk_off_series is not None else False
         week = _week_key(d)
         is_rebalance_day = week != last_week
         last_week = week
 
-        # ---- 4 月空仓
-        if in_april:
+        # ---- 空仓：4 月年报季，或指数跌破均线（风控）
+        if in_april or risk_off:
+            reason = "4 月年报季空仓" if in_april else f"{p.get('market_timing_index', '399303')} 跌破 {timing_n} 日均线·空仓"
             for sym in list(port.positions):
                 if not paused.get(sym, True) and op.get(sym, 0) > ll.get(sym, 0):
-                    _sell(port, sym, float(op[sym]), date_s, "4 月年报季空仓", fee)
+                    _sell(port, sym, float(op[sym]), date_s, reason, fee)
 
         # ---- 周度调仓（开盘）
         elif is_rebalance_day and prev is not None:

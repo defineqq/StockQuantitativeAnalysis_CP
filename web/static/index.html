@@ -25,14 +25,15 @@
       <a href="/docs" target="_blank" class="text-slate-500 hover:text-blue-600 text-sm">API</a>
     </div>
   </div>
-  <nav class="max-w-6xl mx-auto px-6 flex gap-8 text-sm">
-    <button class="tab-btn active py-3 text-slate-700 font-medium" data-tab="home">🔍 智能选股</button>
-    <button class="tab-btn py-3 text-slate-500" data-tab="detail">🎯 个股分析</button>
-    <button class="tab-btn py-3 text-slate-500" data-tab="portfolio">💼 我的账户</button>
-    <button class="tab-btn py-3 text-slate-500" data-tab="strategies">🧪 策略实验室</button>
-    <button class="tab-btn py-3 text-slate-500" data-tab="backtest">📊 策略回测</button>
-    <button class="tab-btn py-3 text-slate-500" data-tab="learn">📚 使用指南</button>
-    <button class="tab-btn py-3 text-slate-500" data-tab="settings">⚙️ 设置</button>
+  <nav class="max-w-6xl mx-auto px-6 flex gap-6 text-sm overflow-x-auto">
+    <button class="tab-btn active py-3 text-slate-700 font-medium whitespace-nowrap" data-tab="home">🧭 决策台</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="detail">🎯 个股分析</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="strategies">🧩 策略</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="backtest">🧪 回测</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="portfolio">💼 交易</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="data">🗄️ 数据</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="learn">📚 指南</button>
+    <button class="tab-btn py-3 text-slate-500 whitespace-nowrap" data-tab="settings">⚙️ 系统</button>
   </nav>
 </header>
 
@@ -47,6 +48,8 @@
 <!-- @include partials/strategies.html -->
 
 <!-- @include partials/backtest.html -->
+
+<!-- @include partials/data.html -->
 
 <!-- @include partials/learn.html -->
 
@@ -67,6 +70,7 @@
 <script src="/static/js/settings.js"></script>
 <script src="/static/js/strategies.js"></script>
 <script src="/static/js/backtest-setup.js"></script>
+<script src="/static/js/scripts.js"></script>
 <script src="/static/js/live.js"></script>
 </body>
 </html>

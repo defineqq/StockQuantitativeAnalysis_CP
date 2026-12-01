@@ -148,6 +148,12 @@ def health():
 
 def main():
     import uvicorn
+    # Windows 控制台默认 GBK，打印 emoji / 中文会抛 UnicodeEncodeError，强制 UTF-8 输出
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
     host = os.environ.get("WEB_HOST", "127.0.0.1")
     port = int(os.environ.get("WEB_PORT", "8000"))
     print(f"\n🚀 StockQuantitativeAnalysis_CP Web 控制台\n   浏览器打开: http://{host}:{port}\n   API 文档: http://{host}:{port}/docs\n")

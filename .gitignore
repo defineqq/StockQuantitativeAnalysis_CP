@@ -41,6 +41,9 @@ cache/
 *.feather
 *.pkl
 
+# --- 项目自带 Python 运行时（53MB 二进制，不入库） ---
+tools/python/
+
 # --- 模型产物 ---
 models/*.bin
 models/*.pt

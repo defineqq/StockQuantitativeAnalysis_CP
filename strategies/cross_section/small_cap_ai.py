@@ -226,6 +226,13 @@ class SmallCapAIFactorStrategy:
             StrategyParam("skip_april", "4 月空仓", "select", True, choices=[True, False]),
             StrategyParam("hold_limit_up", "昨日涨停不卖", "select", True, choices=[True, False]),
             StrategyParam("new_stock_days", "次新股天数", "int", 375, 0, 1000, 1),
+            StrategyParam("market_timing_ma", "指数均线择时（0=关闭）", "int", 0, 0, 250, 10,
+                          help="小盘指数收盘跌破 N 日均线时清仓空仓，站回均线上方再恢复选股。"
+                               "0 表示不做择时（原版行为）。小市值策略对风格切换极敏感，"
+                               "这条风控能显著削掉最大回撤。"),
+            StrategyParam("market_timing_index", "择时参考指数", "select", "399303",
+                          choices=["399303", "000905", "000300"],
+                          help="399303=国证2000（小盘）、000905=中证500、000300=沪深300"),
         ],
     )
 

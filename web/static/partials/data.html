@@ -1,0 +1,33 @@
+<section id="tab-data" class="tab-panel hidden space-y-6">
+
+  <div class="card p-6">
+    <h2 class="text-xl font-semibold mb-1">🗄️ 数据中心</h2>
+    <p class="text-sm text-slate-500 mb-4">
+      全市场面板数据是「因子选股」类策略的基础：全 A 日线（含已退市股，避免幸存者偏差）+ 财报（按公告日对齐）。
+      打分策略和技术指标策略走实时行情接口，不依赖这里。
+    </p>
+
+    <div id="data-panel-status"
+         class="data-panel-status p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600 flex flex-wrap items-center gap-3">
+      正在检查本地数据…
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-4 mt-5 text-xs text-slate-600">
+      <div class="p-3 rounded-lg border border-slate-100 bg-slate-50">
+        <div class="font-medium text-slate-700 mb-1">📈 日线 · baostock</div>
+        全 A 约 4800 只，含退市股；首次 20–30 分钟，之后每天增量 1–2 分钟。
+      </div>
+      <div class="p-3 rounded-lg border border-slate-100 bg-slate-50">
+        <div class="font-medium text-slate-700 mb-1">📊 财报 · 东方财富</div>
+        按报告期批量拉取，带公告日；回测只用「公告日 ≤ 回测日」的那一版，避免未来函数。
+      </div>
+      <div class="p-3 rounded-lg border border-slate-100 bg-slate-50">
+        <div class="font-medium text-slate-700 mb-1">🧱 宽表</div>
+        把每只股票的小文件拼成「字段 × 日期 × 代码」的大表，回测一次读入；数据变了需要重建。
+      </div>
+    </div>
+  </div>
+
+  <!-- @include partials/scripts.html -->
+
+</section>

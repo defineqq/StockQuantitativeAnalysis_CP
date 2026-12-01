@@ -950,7 +950,9 @@ def _start_cross_section_backtest(req: BacktestRequest):
 # ---- 全市场面板数据（横截面选股用） ----
 
 _PANEL_SYNC: dict = {"running": False, "stage": None, "done": 0, "total": 0,
-                     "started_at": None, "finished_at": None, "errors": [], "message": None}
+                     "started_at": None, "finished_at": None, "errors": [], "message": None,
+                     "stop_requested": False}
+_PANEL_BUILD: dict = {"running": False, "started_at": None, "finished_at": None, "message": None}
 
 
 class PanelSyncRequest(BaseModel):
@@ -963,7 +965,7 @@ class PanelSyncRequest(BaseModel):
 @router.get("/panel/status", summary="全市场面板数据状态")
 def panel_status():
     from data_layer import panel
-    return {"data": panel.status(), "sync": _PANEL_SYNC}
+    return {"data": panel.status(), "sync": _PANEL_SYNC, "build": _PANEL_BUILD}
 
 
 @router.post("/panel/sync", summary="后台同步全市场日线 + 财报")
@@ -976,25 +978,76 @@ def panel_sync(req: PanelSyncRequest):
         return {"started": False, "sync": _PANEL_SYNC}
     end = req.end or _date.today().strftime("%Y-%m-%d")
 
+    def _should_stop() -> bool:
+        return bool(_PANEL_SYNC.get("stop_requested"))
+
     def _run():
         _PANEL_SYNC.update(running=True, stage="财报", done=0, total=0, errors=[], message=None,
-                           started_at=datetime.now().isoformat(timespec="seconds"), finished_at=None)
+                           stop_requested=False,
+                           started_at=datetime.now().isoformat(timespec="seconds"),
+                           finished_at=None)
         try:
             def prog(d, n):
                 _PANEL_SYNC.update(done=d, total=n)
-            r1 = panel.sync_fundamentals(req.fund_start_year, progress=prog)
-            _PANEL_SYNC["stage"] = "日线"
-            r2 = panel.sync_daily(req.start, end, workers=req.workers, progress=prog)
+
+            r1 = panel.sync_fundamentals(req.fund_start_year, progress=prog,
+                                         should_stop=_should_stop)
+            if _should_stop():
+                _PANEL_SYNC["message"] = f"已停止（财报阶段完成 {r1.done}/{r1.total}）"
+                return
+            _PANEL_SYNC.update(stage="日线", done=0, total=0)
+            r2 = panel.sync_daily(req.start, end, workers=req.workers, progress=prog,
+                                  should_stop=_should_stop)
             _PANEL_SYNC["errors"] = (r1.errors + r2.errors)[:50]
-            _PANEL_SYNC["message"] = f"完成：{r2.done} 只股票，新增 {r2.added_rows} 行"
+            if _should_stop():
+                _PANEL_SYNC["message"] = (
+                    f"已停止（日线完成 {r2.done}/{r2.total}，宽表未重建，可点「构建宽表」）")
+            else:
+                _PANEL_SYNC["message"] = f"完成：{r2.done} 只股票，新增 {r2.added_rows} 行"
         except Exception as e:  # noqa: BLE001
             _PANEL_SYNC["message"] = f"失败：{type(e).__name__}: {e}"
         finally:
-            _PANEL_SYNC.update(running=False, stage=None,
+            _PANEL_SYNC.update(running=False, stage=None, stop_requested=False,
                                finished_at=datetime.now().isoformat(timespec="seconds"))
 
     threading.Thread(target=_run, daemon=True).start()
     return {"started": True, "sync": _PANEL_SYNC}
+
+
+@router.post("/panel/sync/stop", summary="停止正在跑的数据同步")
+def panel_sync_stop():
+    if not _PANEL_SYNC["running"]:
+        return {"stopped": False, "sync": _PANEL_SYNC}
+    _PANEL_SYNC.update(stop_requested=True,
+                       message="正在停止…（当前这一批处理完就退出）")
+    return {"stopped": True, "sync": _PANEL_SYNC}
+
+
+@router.post("/panel/build", summary="后台重建全市场宽表")
+def panel_build():
+    import threading
+    from data_layer import panel
+
+    if _PANEL_SYNC["running"]:
+        raise HTTPException(409, "正在同步数据，等同步结束再重建宽表")
+    if _PANEL_BUILD["running"]:
+        return {"started": False, "build": _PANEL_BUILD}
+
+    def _run():
+        _PANEL_BUILD.update(running=True, message="重建中…",
+                            started_at=datetime.now().isoformat(timespec="seconds"),
+                            finished_at=None)
+        try:
+            info = panel.build_wide()
+            _PANEL_BUILD["message"] = f"完成：{info}"
+        except Exception as e:  # noqa: BLE001
+            _PANEL_BUILD["message"] = f"失败：{type(e).__name__}: {e}"
+        finally:
+            _PANEL_BUILD.update(running=False,
+                                finished_at=datetime.now().isoformat(timespec="seconds"))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"started": True, "build": _PANEL_BUILD}
 
 
 @router.get("/backtest/tasks", summary="回测历史任务列表（含正在跑的）")
@@ -1711,3 +1764,50 @@ def live_cancel_order(order_id: str, account: str):
     if not ok:
         raise HTTPException(404, "订单不存在或已终态")
     return {"order_id": order_id, "status": "cancelled"}
+
+
+# ---- 脚本中心（白名单脚本，网页按钮触发） ----
+
+class ScriptRunRequest(BaseModel):
+    script: str
+    args: dict = Field(default_factory=dict)
+
+
+@router.get("/scripts", summary="脚本中心：可用脚本 + 最近运行")
+def scripts_list():
+    from web.api import script_center
+    return {"scripts": script_center.list_scripts(),
+            "runs": script_center.recent_runs(10)}
+
+
+@router.post("/scripts/run", summary="脚本中心：启动一个白名单脚本")
+def scripts_run(req: ScriptRunRequest):
+    from web.api import script_center
+    try:
+        return script_center.start(req.script, req.args or {})
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/scripts/runs", summary="脚本中心：运行历史")
+def scripts_runs(limit: int = 20):
+    from web.api import script_center
+    return {"runs": script_center.recent_runs(limit)}
+
+
+@router.get("/scripts/runs/{run_id}", summary="脚本中心：运行状态 + 日志尾部")
+def scripts_run_get(run_id: str, tail: int = 300):
+    from web.api import script_center
+    r = script_center.get(run_id, tail=tail)
+    if r is None:
+        raise HTTPException(404, "运行记录不存在")
+    return r
+
+
+@router.post("/scripts/runs/{run_id}/stop", summary="脚本中心：停止运行")
+def scripts_run_stop(run_id: str):
+    from web.api import script_center
+    r = script_center.stop(run_id)
+    if r is None:
+        raise HTTPException(404, "运行记录不存在")
+    return r
