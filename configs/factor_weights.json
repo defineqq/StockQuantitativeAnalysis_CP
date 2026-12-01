@@ -1,0 +1,33 @@
+{
+  "weights": {
+    "TVSTD6": -0.44247350590696927,
+    "Price1Y": -0.17094886057912792,
+    "sharpe_ratio_120": 0.06668002673177226,
+    "DAVOL20": -0.04251337027422037,
+    "VOL120": 0.13129556684215143,
+    "price_no_fq": -0.06060274146655055,
+    "ARBR": -0.08548592819920825
+  },
+  "meta": {
+    "window": 12,
+    "horizon": 5,
+    "step": 5,
+    "warmup": 250,
+    "factors": [
+      "TVSTD6",
+      "Price1Y",
+      "sharpe_ratio_120",
+      "DAVOL20",
+      "VOL120",
+      "price_no_fq",
+      "ARBR"
+    ],
+    "periods": 139,
+    "period_range": [
+      "2024-01-12",
+      "2026-11-23"
+    ],
+    "oos_ic_mean": 0.03155295942623161,
+    "normalized": "L1"
+  }
+}

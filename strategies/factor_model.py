@@ -199,11 +199,12 @@ def rolling_weights(fm: pd.DataFrame, window: int = 12) -> pd.DataFrame:
 
 
 def score_from_weights(fdf_norm: pd.DataFrame, weights: pd.Series) -> pd.Series:
-    """组合分 = Σ 权重 × 标准化因子。缺失因子按 0 处理（即中性）。"""
+    """组合分 = Σ 权重 × 标准化因子。缺失因子按 0 处理（即中性）。返回 Series（index 同 fdf_norm）。"""
     w = weights.reindex(fdf_norm.columns).fillna(0.0)
     if w.abs().sum() == 0:
         return pd.Series(0.0, index=fdf_norm.index)
-    return fdf_norm.fillna(0.0).to_numpy() @ w.to_numpy()
+    vals = fdf_norm.fillna(0.0).to_numpy() @ w.to_numpy()
+    return pd.Series(vals, index=fdf_norm.index)
 
 
 # ================================================================ 权重落盘

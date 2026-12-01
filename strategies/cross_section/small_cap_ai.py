@@ -142,11 +142,54 @@ class MarketState:
     holdings: list[str] = field(default_factory=list)
 
 
+def _pick_from_score(score: pd.Series, base: pd.DataFrame, mkt: "MarketState",
+                     cage: dict, prefer_large: bool, top_pct: float,
+                     stock_num: int, holds: set[str]) -> tuple[list[str], dict]:
+    """给定打分，走完「取前 top_pct → EPS>0 → 按市值排序 → 过滤 → 取 N 只」的流程。"""
+    score = score.dropna()
+    info: dict[str, Any] = {"valid": int(len(score)), "group": "model"}
+    if score.empty:
+        info["picks"] = []
+        return [], info
+    top = score.sort_values(ascending=False).index[: max(1, int(top_pct * len(score)))]
+    eps = base["eps"].reindex(top) if "eps" in base.columns else pd.Series(np.nan, index=top)
+    cand = [s for s in top if eps.get(s, np.nan) > 0]
+    mc = mkt.float_mcap.reindex(cand)
+    cand = mc.sort_values(ascending=not prefer_large, na_position="last").index.tolist()
+    info["top"] = len(top)
+    info["eps_pos"] = len(cand)
+
+    out = []
+    for s in cand:
+        if bool(mkt.paused.get(s, True)):
+            continue
+        px = mkt.open_px.get(s, np.nan)
+        if np.isnan(px):
+            continue
+        if s not in holds:
+            if px >= mkt.high_limit.get(s, np.inf):
+                continue
+            if px <= mkt.low_limit.get(s, -np.inf):
+                continue
+            if not (cage["low"] <= px <= cage["up"]):
+                continue
+        out.append(s)
+        if len(out) >= stock_num:
+            break
+    info["picks"] = out
+    return out, info
+
+
 def select_targets(fdf: pd.DataFrame, eligible: list[str], mkt: MarketState,
                    cage: dict, prefer_large: bool, params: dict) -> tuple[list[str], list[dict]]:
     """
     对应原版 get_stock_list。返回 (目标股票列表, 每组诊断信息)。
     fdf：行 = 股票，列 = 因子 + eps（截止昨日）。
+
+    score_mode:
+        fixed —— 原版 5 组固定系数（FACTOR_GROUPS）
+        model —— 用 IC 筛选 + 滚动重训的权重（configs/factor_weights.json），
+                 因子先做截面百分位 + 市值中性化再加权
     """
     top_pct = float(params.get("top_pct", 0.1))
     stock_num = int(params.get("stock_num", 1))
@@ -154,6 +197,23 @@ def select_targets(fdf: pd.DataFrame, eligible: list[str], mkt: MarketState,
     final: list[str] = []
     diag: list[dict] = []
     base = fdf.reindex(eligible)
+
+    if params.get("score_mode") == "model":
+        from strategies import factor_model as FM
+        weights, _meta = FM.load_weights()
+        facs = [f for f in weights.index if f in base.columns and f != "eps"]
+        if not facs:
+            diag.append({"group": "model", "valid": 0, "picks": [],
+                         "error": "权重文件缺失或因子不匹配，回退到 fixed"})
+        else:
+            norm = FM.normalize_cross_section(base[facs], mkt.float_mcap, min_n=50)
+            score = pd.Series(FM.score_from_weights(norm, weights), index=norm.index)
+            out, info = _pick_from_score(score, base, mkt, cage, prefer_large,
+                                         top_pct, stock_num, holds)
+            info["factors"] = facs
+            diag.append(info)
+            final.extend(out)
+            return final[: int(params.get("max_hold", 1))], diag
 
     for name, factors, coefs in FACTOR_GROUPS:
         df = base[factors].dropna()
