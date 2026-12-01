@@ -307,6 +307,13 @@ class SmallCapAIFactorStrategy:
                           choices=[True, False],
                           help="True 会剥离市值暴露（纯 alpha，但失去小市值收益）；"
                                "False 保留小市值倾斜。实测 False 更接近原版收益来源。"),
+            StrategyParam("style_filter", "小盘风格过滤", "select", "off",
+                          choices=["off", "small_ma20", "rs10", "rs_ma20", "rs10_and_rs60"],
+                          help="只在「小盘相对强势」时持仓，弱势空仓等待。"
+                               "small_ma20=国证2000 站上 20 日均线；"
+                               "rs10=国证2000/沪深300 10 日相对强弱为正；"
+                               "rs_ma20=相对强弱比值在 20 日均线上方；"
+                               "rs10_and_rs60=短中期相对强弱同时为正（胜率最高）。"),
         ],
     )
 

@@ -153,6 +153,32 @@ def run(strategy_id: str = "small_cap_ai_factor",
             risk_off_series = (ref_idx < ma).reindex(dates, method="ffill").fillna(False).astype(bool)
             log(f"择时开启：{p.get('market_timing_index')} 跌破 {timing_n} 日均线即空仓")
 
+    # 小盘风格过滤：只在「小盘相对强势」时持仓，弱势空仓等待。
+    # 指标来自 scripts/style_filter.py 的评测（按前瞻收益分组检验）。
+    style = str(p.get("style_filter", "off") or "off")
+    style_on_series = None
+    if style != "off":
+        si = panel.load_index("399303")      # 国证2000（小盘）
+        li = panel.load_index("000300")      # 沪深300（大盘）
+        if si.empty or li.empty:
+            log("⚠️ 风格指数缺失，style_filter 未生效")
+        else:
+            rs = (si / li).dropna()
+            sig = None
+            if style == "small_ma20":
+                sig = si > si.rolling(20).mean()
+            elif style == "rs10":
+                sig = (rs / rs.shift(10) - 1) > 0
+            elif style == "rs_ma20":
+                sig = rs > rs.rolling(20).mean()
+            elif style == "rs10_and_rs60":
+                sig = ((rs / rs.shift(10) - 1) > 0) & ((rs / rs.shift(60) - 1) > 0)
+            if sig is not None:
+                style_on_series = sig.reindex(dates, method="ffill").fillna(False).astype(bool)
+                log(f"风格过滤开启：{style}（信号关闭时清仓等待）")
+            else:
+                log(f"⚠️ 未知 style_filter={style}，忽略")
+
     port = pfolio.Portfolio.new(account_id="backtest_cs", initial_cash=initial_cash)
     codes_all = list(w["close"].columns)
     yesterday_hl: list[str] = []
@@ -179,6 +205,7 @@ def run(strategy_id: str = "small_cap_ai_factor",
 
         in_april = d.month == 4 and bool(p.get("skip_april", True))
         risk_off = bool(risk_off_series.loc[d]) if risk_off_series is not None else False
+        style_off = bool(style_on_series is not None and not style_on_series.loc[d])
         week = _week_key(d)
         is_rebalance_day = week != last_week
         last_week = week
@@ -199,9 +226,14 @@ def run(strategy_id: str = "small_cap_ai_factor",
                     stopped_today.add(sym)
                     stop_pending.discard(sym)
 
-        # ---- 空仓：4 月年报季，或指数跌破均线（风控）
-        if in_april or risk_off:
-            reason = "4 月年报季空仓" if in_april else f"{p.get('market_timing_index', '399303')} 跌破 {timing_n} 日均线·空仓"
+        # ---- 空仓：4 月年报季 / 指数跌破均线 / 小盘风格走弱
+        if in_april or risk_off or style_off:
+            if in_april:
+                reason = "4 月年报季空仓"
+            elif risk_off:
+                reason = f"{p.get('market_timing_index', '399303')} 跌破 {timing_n} 日均线·空仓"
+            else:
+                reason = f"小盘风格走弱（{style}）·空仓等待"
             for sym in list(port.positions):
                 if not paused.get(sym, True) and op.get(sym, 0) > ll.get(sym, 0):
                     _sell(port, sym, float(op[sym]), date_s, reason, fee)

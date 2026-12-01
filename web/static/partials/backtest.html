@@ -131,6 +131,16 @@
               <option value="0.15">亏 15% 止损</option>
             </select>
           </div>
+          <div>
+            <div class="label">小盘风格过滤</div>
+            <select id="cs-style-filter" class="field">
+              <option value="off" selected>关闭（一直持仓）</option>
+              <option value="small_ma20">国证2000 站上 20 日均线才持仓</option>
+              <option value="rs10">国证2000 相对沪深300 10 日走强才持仓</option>
+              <option value="rs_ma20">相对强弱在 20 日均线上方才持仓</option>
+              <option value="rs10_and_rs60">短中期相对强弱同时为正才持仓</option>
+            </select>
+          </div>
         </div>
         <div class="text-[11px] text-slate-400 mt-2">
           原版有个 bug：「沪深300 vs 中证2000 决定选大/小市值」的代码永远执行不到，实际一直选小市值。这里默认保持原版行为，选「自动」即为原作者本意。<br>

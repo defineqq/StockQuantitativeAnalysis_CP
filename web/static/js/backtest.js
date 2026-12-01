@@ -32,6 +32,7 @@ async function runBacktest() {
       market_timing_ma: parseInt(document.getElementById('cs-timing-ma').value) || 0,
       market_timing_index: document.getElementById('cs-timing-index').value,
       stop_loss_pct: parseFloat(document.getElementById('cs-stop-loss').value) || 0,
+      style_filter: document.getElementById('cs-style-filter').value,
     };
   } else if (window.btStrategyType === 'technical') {
     const id = document.getElementById('bt-strategy-id').value;
