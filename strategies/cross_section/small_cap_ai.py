@@ -206,7 +206,10 @@ def select_targets(fdf: pd.DataFrame, eligible: list[str], mkt: MarketState,
             diag.append({"group": "model", "valid": 0, "picks": [],
                          "error": "权重文件缺失或因子不匹配，回退到 fixed"})
         else:
-            norm = FM.normalize_cross_section(base[facs], mkt.float_mcap, min_n=50)
+            norm = FM.normalize_cross_section(
+                base[facs],
+                mkt.float_mcap if params.get("score_neutralize", True) else None,
+                min_n=50)
             score = pd.Series(FM.score_from_weights(norm, weights), index=norm.index)
             out, info = _pick_from_score(score, base, mkt, cage, prefer_large,
                                          top_pct, stock_num, holds)
@@ -296,6 +299,14 @@ class SmallCapAIFactorStrategy:
             StrategyParam("stop_loss_pct", "个股止损（0=关闭）", "float", 0.0, 0.0, 0.5, 0.01,
                           help="持仓收盘价相对买入成本跌超该比例即次日收盘卖出（跌停无法卖出时顺延）。"
                                "0.08 表示亏 8% 止损。满仓单票时建议 0.08~0.12。"),
+            StrategyParam("score_mode", "打分模型", "select", "fixed",
+                          choices=["fixed", "model"],
+                          help="fixed=原版 5 组固定系数；model=IC 筛选 + 滚动重训权重"
+                               "（configs/factor_weights.json）"),
+            StrategyParam("score_neutralize", "model 模式中性化市值", "select", True,
+                          choices=[True, False],
+                          help="True 会剥离市值暴露（纯 alpha，但失去小市值收益）；"
+                               "False 保留小市值倾斜。实测 False 更接近原版收益来源。"),
         ],
     )
 
