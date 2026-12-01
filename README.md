@@ -13,27 +13,43 @@
 
 ## 界面预览
 
-**🔍 智能选股 · 首页**（选风格 → 选池 → 一键筛出综合分最高的股票）
+按「数据 → 策略 → 回测 → 交易」组织，策略是贯穿全流程的主体。
 
-![智能选股](docs/screenshots/01-screen.jpg)
+**🧭 决策台** —— 每日四维打分策略今天的选股结果（技术 / 基本 / 情绪 / 资金加权）
 
-**筛选结果**（每只股票四维分数条 + 综合分，双击进个股分析）
+![决策台](docs/screenshots/01-dashboard.jpg)
 
-![选股结果](docs/screenshots/02-screen-results.jpg)
+**🎯 个股分析** —— 单只股票的完整打分过程与结论
 
-**🧪 策略实验室 · 预置策略库 + 条件构建器 + Python 编辑器**
+![个股分析](docs/screenshots/02-stock-detail.jpg)
 
-![策略实验室](docs/screenshots/03-strategies-lab.jpg)
+**🧩 策略库** —— 预置策略、条件构建器、Python 自定义、横截面因子模型统一管理
 
-**🤖 AI 自主研究员**（给一句话目标，AI 自己列策略/跑回测/换参数，全程 Markdown 复盘）
+![策略库](docs/screenshots/03-strategy-library.jpg)
 
-![AI 研究员](docs/screenshots/04-ai-agent.jpg)
+**🧪 回测 · 选择策略 + 参数**（因子选股：数据同步状态、持股数、市值方向、价格笼子、指数均线择时）
 
-**🧮 因子选股 · 全 A 横截面回测**（小市值 AI 因子，含本地数据同步状态、参数、净值 vs 中证500、调仓明细）
+![回测设置](docs/screenshots/04-backtest-setup.jpg)
 
-![因子选股设置](docs/screenshots/06-cross-section-setup.jpg)
+**🧪 回测结果**（净值 vs 中证500、累计/年化/回撤/夏普、成交明细、每周调仓明细）
 
-![因子选股回测结果](docs/screenshots/07-cross-section-result.jpg)
+![回测结果](docs/screenshots/05-backtest-result.jpg)
+
+**💼 交易** —— 模拟盘 / 实盘账户、持仓、实时引擎
+
+![交易](docs/screenshots/06-trading.jpg)
+
+**🗄️ 数据中心** —— 全市场面板数据（日线 + 财报 + 宽表）状态与同步，内置脚本中心
+
+![数据中心](docs/screenshots/07-data-center.jpg)
+
+**📚 指南**
+
+![指南](docs/screenshots/08-guide.jpg)
+
+**⚙️ 系统设置**
+
+![系统设置](docs/screenshots/09-settings.jpg)
 
 ---
 
