@@ -212,12 +212,12 @@ class SmallCapAIFactorStrategy:
         long_description=__doc__ or "",
         tags=["小市值", "多因子", "周频", "聚宽移植"],
         params=[
-            StrategyParam("max_hold", "最多持股数", "int", 1, 1, 10, 1,
+            StrategyParam("max_hold", "最多持股数", "int", 5, 1, 10, 1,
                           help="原版为 1（满仓单票）；调大会从 5 组结果里依次取"),
             StrategyParam("stock_num", "每组取几只", "int", 1, 1, 10, 1),
             StrategyParam("top_pct", "因子分前百分比", "float", 0.1, 0.02, 0.5, 0.01,
                           help="每组因子分排名前多少比例进入候选"),
-            StrategyParam("size_direction", "市值方向", "select", "small",
+            StrategyParam("size_direction", "市值方向", "select", "auto",
                           choices=["small", "auto", "large"],
                           help="small=原版实际行为；auto=按沪深300/国证2000 上周强弱自动切换（修复原版失效的逻辑）"),
             StrategyParam("cage_mode", "价格笼子", "select", "dynamic", choices=["dynamic", "fixed"]),
@@ -226,13 +226,16 @@ class SmallCapAIFactorStrategy:
             StrategyParam("skip_april", "4 月空仓", "select", True, choices=[True, False]),
             StrategyParam("hold_limit_up", "昨日涨停不卖", "select", True, choices=[True, False]),
             StrategyParam("new_stock_days", "次新股天数", "int", 375, 0, 1000, 1),
-            StrategyParam("market_timing_ma", "指数均线择时（0=关闭）", "int", 0, 0, 250, 10,
+            StrategyParam("market_timing_ma", "指数均线择时（0=关闭）", "int", 60, 0, 250, 10,
                           help="小盘指数收盘跌破 N 日均线时清仓空仓，站回均线上方再恢复选股。"
                                "0 表示不做择时（原版行为）。小市值策略对风格切换极敏感，"
                                "这条风控能显著削掉最大回撤。"),
             StrategyParam("market_timing_index", "择时参考指数", "select", "399303",
                           choices=["399303", "000905", "000300"],
                           help="399303=国证2000（小盘）、000905=中证500、000300=沪深300"),
+            StrategyParam("stop_loss_pct", "个股止损（0=关闭）", "float", 0.0, 0.0, 0.5, 0.01,
+                          help="持仓收盘价相对买入成本跌超该比例即次日收盘卖出（跌停无法卖出时顺延）。"
+                               "0.08 表示亏 8% 止损。满仓单票时建议 0.08~0.12。"),
         ],
     )
 

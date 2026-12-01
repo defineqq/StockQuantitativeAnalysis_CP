@@ -84,12 +84,12 @@
           <span>正在检查本地数据…</span>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div><div class="label">最多持股数</div><input id="cs-max-hold" type="number" value="1" min="1" max="10" class="field"></div>
+          <div><div class="label">最多持股数</div><input id="cs-max-hold" type="number" value="5" min="1" max="10" class="field"></div>
           <div>
             <div class="label">市值方向</div>
             <select id="cs-size" class="field">
               <option value="small">小市值（原版实际行为）</option>
-              <option value="auto">自动（沪深300 vs 国证2000 强弱）</option>
+              <option value="auto" selected>自动（沪深300 vs 国证2000 强弱）</option>
               <option value="large">大市值</option>
             </select>
           </div>
@@ -109,16 +109,26 @@
             <select id="cs-timing-ma" class="field">
               <option value="0">关闭（原版行为）</option>
               <option value="20">跌破 20 日均线空仓</option>
-              <option value="60">跌破 60 日均线空仓</option>
+              <option value="60" selected>跌破 60 日均线空仓</option>
               <option value="120">跌破 120 日均线空仓</option>
             </select>
           </div>
           <div>
             <div class="label">择时参考指数</div>
             <select id="cs-timing-index" class="field">
-              <option value="399303">国证2000（小盘）</option>
+              <option value="399303" selected>国证2000（小盘）</option>
               <option value="000905">中证500</option>
               <option value="000300">沪深300</option>
+            </select>
+          </div>
+          <div>
+            <div class="label">个股止损</div>
+            <select id="cs-stop-loss" class="field">
+              <option value="0">关闭</option>
+              <option value="0.05">亏 5% 止损</option>
+              <option value="0.08">亏 8% 止损</option>
+              <option value="0.1">亏 10% 止损</option>
+              <option value="0.15">亏 15% 止损</option>
             </select>
           </div>
         </div>

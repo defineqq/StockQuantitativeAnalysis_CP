@@ -158,6 +158,9 @@ def run(strategy_id: str = "small_cap_ai_factor",
     yesterday_hl: list[str] = []
     last_week = None
     rebalance_log: list[dict] = []
+    # 个股止损：收盘触发，次日开盘卖出（避免用当日收盘价成交的乐观假设）
+    stop_pct = float(p.get("stop_loss_pct", 0) or 0)
+    stop_pending: set[str] = set()
 
     for i, d in enumerate(run_days, 1):
         date_s = d.strftime("%Y-%m-%d")
@@ -180,6 +183,22 @@ def run(strategy_id: str = "small_cap_ai_factor",
         is_rebalance_day = week != last_week
         last_week = week
 
+        # ---- 开盘：执行昨日触发止损的持仓（停牌/跌停卖不掉就顺延）
+        stopped_today: set[str] = set()
+        if stop_pending:
+            for sym in list(stop_pending):
+                pos = port.positions.get(sym)
+                if pos is None:
+                    stop_pending.discard(sym)
+                    continue
+                if paused.get(sym, True) or not (op.get(sym, 0) > ll.get(sym, 0)):
+                    continue
+                cost = pos.avg_cost
+                if _sell(port, sym, float(op[sym]), date_s,
+                         f"止损（成本 {cost:.2f}，亏超 {stop_pct * 100:.0f}%）", fee):
+                    stopped_today.add(sym)
+                    stop_pending.discard(sym)
+
         # ---- 空仓：4 月年报季，或指数跌破均线（风控）
         if in_april or risk_off:
             reason = "4 月年报季空仓" if in_april else f"{p.get('market_timing_index', '399303')} 跌破 {timing_n} 日均线·空仓"
@@ -198,6 +217,9 @@ def run(strategy_id: str = "small_cap_ai_factor",
             mkt = S.MarketState(open_px=op, high_limit=hl, low_limit=ll, paused=paused,
                                 float_mcap=fmc, holdings=list(port.positions))
             targets, diag = S.select_targets(fdf, elig, mkt, cage, size["prefer_large"], p)
+            # 当天刚止损的票不再买回，避免「止损→当天又买回」的假交易
+            if stopped_today:
+                targets = [s for s in targets if s not in stopped_today]
 
             sells, buys = [], []
             for sym in list(port.positions):
@@ -231,6 +253,15 @@ def run(strategy_id: str = "small_cap_ai_factor",
                 c = cl.get(sym, np.nan)
                 if np.isfinite(c) and c < hl.get(sym, np.inf) and c > ll.get(sym, -np.inf):
                     _sell(port, sym, float(c), date_s, "涨停打开卖出", fee)
+
+        # ---- 收盘：记录触发止损的持仓（次日开盘卖出）
+        if stop_pct > 0:
+            for sym, pos in port.positions.items():
+                c = cl.get(sym, np.nan)
+                if not np.isfinite(c) or c <= 0 or pos.avg_cost <= 0:
+                    continue
+                if c <= pos.avg_cost * (1 - stop_pct):
+                    stop_pending.add(sym)
 
         # ---- 收盘：估值 + 记录今日涨停的持仓
         for sym, pos in port.positions.items():
